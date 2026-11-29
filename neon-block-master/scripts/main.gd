@@ -222,7 +222,7 @@ func menu() -> void:
 	button(ui,t("Statystyki","Statistics"),Rect2(48,978,300,72),stats)
 	button(ui,t("Ustawienia","Settings"),Rect2(372,978,300,72),settings)
 	button(ui,t("Jak grać • Prywatność","How to play • Privacy"),Rect2(48,1100,624,58),info)
-	if OS.has_feature("ads_test"): label(ui,t("TEST 2.0 • reklamy demonstracyjne Google","TEST 2.0 • Google demo advertisements"),15,Vector2(36,1200),Vector2(648,30),MUTED)
+	if OS.has_feature("ads_test"): label(ui,t("TEST %s • reklamy demonstracyjne Google","TEST %s • Google demo advertisements") % str(ProjectSettings.get_setting("application/config/version")),15,Vector2(36,1200),Vector2(648,30),MUTED)
 
 func modes() -> void:
 	change("modes")

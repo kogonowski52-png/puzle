@@ -69,7 +69,7 @@ func device_status(pl: bool) -> String:
 	if fullscreen: return "Reklama jest wyświetlana." if pl else "Ad is being shown."
 	if adapter.rewarded!=null:
 		var wait := maxi(0,ceili(float(Policy.LIMITS.rewarded_cooldown_seconds)-(Time.get_ticks_msec()/1000.0-last_reward)))
-		if wait>0: return ("Następna reklama za %d s." if pl else "Next ad in %d s.") % wait
+		if wait>0: return ("Kolejna reklama z nagrodą za %d s." if pl else "Next rewarded ad in %d s.") % wait
 		return "Reklama gotowa — pakiet czeka na odbiór." if pl else "Ad ready — claim your rescue pack."
 	if adapter.webview_busy: return "Przygotowywanie WebView…" if pl else "Preparing WebView…"
 	if adapter.consent_busy: return "Sprawdzanie ustawień reklam…" if pl else "Checking ad settings…"
@@ -139,7 +139,9 @@ func _reward_was_presented() -> void:
 
 func automatic_reason(context: Dictionary) -> String:
 	Store.policy_day()
-	var reason:=Policy.skip_reason(Store.data.monetization,session_automatic,context,Store.data.neon_plus or Store.data.ad_free)
+	var policy_context:=context.duplicate()
+	policy_context["tutorial_complete"]=Store.data.tutorial_done
+	var reason:=Policy.skip_reason(Store.data.monetization,session_automatic,policy_context,Store.data.neon_plus or Store.data.ad_free)
 	if not reason.is_empty(): return reason
 	if not AppConfig.ads_allowed(): return "reklamy wyłączone w konfiguracji / disabled"
 	if not Billing.automatic_entitlement_ready(): return "oczekiwanie na przywrócenie Neon Plus / ownership unresolved"
@@ -158,8 +160,14 @@ func automatic_ready_text() -> String:
 	return "AdMob: niedostępna / not ready"
 
 func automatic_status_text() -> String:
+	Store.policy_day()
 	var state: Dictionary=Store.data.monetization
-	return "Automatyczna / Automatic\nPartie %d/%d · aktywny czas %d/%d s\n%s\nOstatnie pominięcie / last skip: %s" % [int(state.completed),int(Policy.LIMITS.completed_runs),int(state.active_seconds),int(Policy.LIMITS.active_seconds),automatic_ready_text(),last_automatic_skip.left(220)]
+	var pl: bool=Store.data.settings.language=="pl"
+	var title: String="Automatyczna" if pl else "Automatic"
+	var progress: String=("Partie %d/%d · Próg czasu wyłączony" if pl else "Runs %d/%d · Time threshold disabled") % [int(state.completed),int(Policy.LIMITS.completed_runs)]
+	var caps: String=("Sesja %d/%d · Dzień %d/%d" if pl else "Session %d/%d · Day %d/%d") % [session_automatic,int(Policy.LIMITS.per_session),int(state.daily_automatic),int(Policy.LIMITS.per_day)]
+	if not state.reservations.is_empty(): caps+=(" · rezerwacje: %d" if pl else " · reservations: %d") % state.reservations.size()
+	return "%s\n%s\n%s\n%s\n%s: %s" % [title,progress,caps,automatic_ready_text(),"Ostatnie pominięcie" if pl else "Last skip",last_automatic_skip.left(220)]
 
 func transition(next: Callable, context: Dictionary) -> bool:
 	var reason:=automatic_reason(context)

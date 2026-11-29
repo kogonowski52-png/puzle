@@ -37,7 +37,7 @@ func frames() -> void:
 	for frame in 9: await process_frame
 func context(level:=4) -> Dictionary: return {"boundary":"campaign_win_next","source_level":level,"next_level":level+1}
 func eligible_state() -> void:
-	store.data.monetization.active_seconds=120.0;store.data.monetization.completed=2
+	store.data.monetization.active_seconds=0.0;store.data.monetization.completed=2;store.data.tutorial_done=true
 func preload_auto(uid:=1) -> void:
 	if adapter.interstitial!=null: adapter.interstitial.destroy()
 	adapter.interstitial=InterstitialAd.new(uid)
@@ -59,23 +59,27 @@ func run() -> void:
 	adapter.interstitial_presented.connect(ads._automatic_was_presented)
 	adapter.reward_presented.connect(func():ads.reward_presented.emit())
 	adapter.reward_failed.connect(func():ads.last_reward=ads.previous_reward_time)
-	# Both requirements must be met; protected levels and Plus override all thresholds.
+	# No minimum time; only the actual tutorial and Plus suppress eligible boundaries.
 	eligible_state()
-	check(ads.automatic_eligible(context()),"2 completions AND 120 active seconds allow an eligible victory boundary")
+	check(ads.automatic_eligible(context()),"two completions at zero active seconds allow an eligible victory boundary")
 	store.data.monetization.completed=1
 	check(not ads.automatic_eligible(context()),"one completed run is insufficient")
-	eligible_state();store.data.monetization.active_seconds=119.99
-	check(not ads.automatic_eligible(context()),"less than two active minutes is insufficient")
 	eligible_state()
-	for level in [1,2,3]: check(not ads.automatic_eligible(context(level)),"first three campaign levels never trigger automatic ads")
+	for elapsed in [0.0,0.01,59.99,60.0,119.99,120.0]:
+		store.data.monetization.active_seconds=elapsed
+		check(ads.automatic_eligible(context()),"automatic eligibility is independent of former 60/120 second thresholds at "+str(elapsed))
+	store.data.tutorial_done=false
+	check(not ads.automatic_eligible(context()),"actual tutorial remains protected regardless of the level")
+	eligible_state()
+	for level in [1,2,3]: check(ads.automatic_eligible(context(level)),"completed tutorial allows ordinary rules on early campaign level "+str(level))
 	store.data.neon_plus=true
 	check(not ads.automatic_eligible(context()),"Neon Plus disables automatic ads")
 	store.data.neon_plus=false
 	check(not ads.automatic_eligible({"boundary":"retry","source_level":4,"next_level":5}),"unsupported boundaries never trigger automatic ads")
-	ads.session_automatic=2
-	check(not ads.automatic_eligible(context()),"two automatic ads exhaust session budget")
-	ads.session_automatic=0;store.data.monetization.daily_automatic=4
-	check(not ads.automatic_eligible(context()),"four automatic ads exhaust persisted daily budget")
+	ads.session_automatic=4
+	check(not ads.automatic_eligible(context()),"four automatic ads exhaust session budget")
+	ads.session_automatic=0;store.data.monetization.daily_automatic=8
+	check(not ads.automatic_eligible(context()),"eight automatic ads exhaust persisted daily budget")
 	store.data.monetization.daily_automatic=0
 	# Active gameplay only, shared across modes. Time outside play cannot satisfy gates.
 	store.data.monetization.active_seconds=0.0
@@ -114,12 +118,12 @@ func run() -> void:
 	eligible_state();native_auto.mode="failure";preload_auto(2);destination.called=0
 	ads.transition(func():destination.called+=1,context(5));await frames()
 	check(destination.called==1 and store.data.monetization.daily_automatic==1 and store.data.monetization.reservations.is_empty(),"show failure proceeds and releases unshown reservation")
-	check(store.data.monetization.active_seconds>=120 and store.data.monetization.completed>=2,"failed show does not falsely reset frequency counters")
+	check(store.data.monetization.active_seconds==0 and store.data.monetization.completed>=2,"failed show does not falsely reset frequency counters")
 	native_auto.mode="hold"
 	# Persisted daily counts and uncertain reservations survive process/session restart.
-	store.data.monetization.daily_automatic=4;store.save();store.load_data();ads.session_automatic=0
+	store.data.monetization.daily_automatic=8;store.save();store.load_data();ads.session_automatic=0
 	check(not ads.automatic_eligible(context()),"new process/session cannot evade daily cap")
-	store.data.monetization.daily_automatic=3
+	store.data.monetization.daily_automatic=7
 	check(store.reserve_automatic("a".repeat(32)),"reserve daily slot before SDK call")
 	store.load_data()
 	check(not ads.automatic_eligible(context()),"crash before SDK confirmation conservatively preserves a reserved slot")
@@ -131,6 +135,10 @@ func run() -> void:
 	drop_reward();native_reward.mode="close";ads.last_reward=-10000;adapter.load_rewarded();await frames();eligible_state()
 	ads.reward(func():check(false,"closed ad must not grant reward"),"rescue");await frames()
 	check(store.data.monetization.active_seconds==0 and store.data.monetization.completed==0 and store.data.monetization.metrics.rescue==1,"closed rewarded rescue resets gates on actual show, not earned")
+	check(ads.session_automatic==0 and store.data.monetization.daily_automatic==0,"rewarded impression does not consume automatic session/day budgets")
+	eligible_state();ads.last_reward=Time.get_ticks_msec()/1000
+	check(ads.automatic_eligible(context()),"recent rewarded cooldown is never an extra automatic time gate once two new runs finish")
+	store.reset_fullscreen_gate()
 	store.record_completed_run("continued-run")
 	store.record_completed_run("continued-run")
 	check(store.data.monetization.completed==1,"one run completion is counted once within a fullscreen interval")
@@ -171,24 +179,27 @@ func run() -> void:
 	store.data.neon_plus=true;store.data.ad_free=true;eligible_state();ads.session_automatic=0;preload_auto(3);destination.called=0
 	ads.transition(func():destination.called+=1,context());await frames()
 	check(destination.called==1 and not ads.fullscreen and native_auto.shows==2,"Neon Plus proceeds without any automatic SDK show")
-	# Exercise actual SDK-show sequences: 2/session, 4/day across process restarts.
+	# Exercise confirmed SDK shows: 4/session, 8/day across process restarts.
 	main.menu();store.data=store.defaults();ads.session_automatic=0
 	for session in 2:
 		ads.session_automatic=0
-		for slot in 2:
-			eligible_state();preload_auto(10+session*2+slot);destination.called=0
+		for slot in 4:
+			eligible_state();preload_auto(10+session*4+slot);destination.called=0
 			ads.transition(func():destination.called+=1,context());await frames()
 			native_auto.close();await frames()
-			check(destination.called==1 and store.data.monetization.daily_automatic==session*2+slot+1,"confirmed automatic SDK impressions consume exact shared daily slots")
+			check(destination.called==1 and store.data.monetization.daily_automatic==session*4+slot+1,"confirmed automatic SDK impressions consume exact shared daily slots")
 		eligible_state()
-		check(not ads.automatic_eligible(context()),"third automatic opportunity in the same session is skipped")
+		check(not ads.automatic_eligible(context()),"fifth automatic opportunity in the same session is skipped")
 		store.save();store.load_data()
 	ads.session_automatic=0;eligible_state()
-	check(not ads.automatic_eligible(context()) and store.data.monetization.metrics.automatic==4,"a third process still cannot show a fifth daily automatic ad")
+	check(not ads.automatic_eligible(context()) and store.data.monetization.metrics.automatic==8,"a third process still cannot show a ninth daily automatic ad")
 	store.data.monetization.day="2000-01-01"
 	check(ads.automatic_eligible(context()) and store.data.monetization.daily_automatic==0,"a new local day opens a new persisted budget")
-	store.data.monetization.day="2999-01-01";store.data.monetization.daily_automatic=4
+	store.data.monetization.day="2999-01-01";store.data.monetization.daily_automatic=8
 	check(not ads.automatic_eligible(context()),"rolling local clock backwards cannot reopen daily capacity")
+	native_reward.mode="earned";ads.last_reward=-10000;adapter.load_rewarded();await frames();ads.session_automatic=4
+	var received:={"n":0};ads.reward(func():received.n+=1,"pack");await frames()
+	check(received.n==1 and store.data.monetization.daily_automatic==8 and ads.session_automatic==4,"automatic caps do not block or charge a voluntary rewarded ad")
 	# A legitimately accepted ad may finish across midnight; its receipt remains payable once.
 	var accepted:="b".repeat(32)
 	store.data.daily["2000-01-01"]=true

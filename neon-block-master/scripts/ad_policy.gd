@@ -1,12 +1,11 @@
 extends RefCounted
 ## One frequency policy, shared across game modes and fullscreen placements.
-const LIMITS := {"completed_runs":2,"active_seconds":120.0,"per_session":2,"per_day":4,"free_campaign_levels":3,"rewarded_cooldown_seconds":60.0}
+const LIMITS := {"completed_runs":2,"active_seconds":0.0,"per_session":4,"per_day":8,"protect_tutorial":true,"rewarded_cooldown_seconds":60.0}
 static func skip_reason(state: Dictionary, session_count: int, context: Dictionary, plus: bool) -> String:
 	if plus: return "Neon Plus"
 	if not context.get("boundary","") in ["campaign_win_next","campaign_retry","classic_retry","time_retry"]: return "niewłaściwe przejście / outside result boundary"
-	if context.boundary.begins_with("campaign") and (int(context.get("source_level",0))<=int(LIMITS.free_campaign_levels) or int(context.get("next_level",0))<=int(LIMITS.free_campaign_levels)): return "samouczek / tutorial (poziomy 1–3)"
+	if LIMITS.protect_tutorial and not context.get("tutorial_complete",false): return "samouczek / tutorial"
 	if int(state.completed)<int(LIMITS.completed_runs): return "za mało partii / not enough completed runs"
-	if float(state.active_seconds)<float(LIMITS.active_seconds): return "za mało czasu / not enough active time"
 	if session_count>=int(LIMITS.per_session): return "limit sesji / session cap"
 	if int(state.daily_automatic)+state.reservations.size()>=int(LIMITS.per_day): return "limit dzienny / daily cap"
 	return ""

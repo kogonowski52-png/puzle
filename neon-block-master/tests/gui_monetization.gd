@@ -31,7 +31,7 @@ func run() -> void:
 	adapter.visibility.connect(func(active):ads.fullscreen=active;ads.fullscreen_changed.emit(active))
 	adapter.interstitial=InterstitialAd.new(1)
 	main.start_campaign(4);main.apply_move(0,Vector2i(5,5));await create_timer(.42).timeout
-	store.data.monetization.active_seconds=300;store.data.monetization.completed=3
+	store.data.monetization.active_seconds=0;store.data.monetization.completed=2
 	await shot("01-victory-before-next")
 	await click(find_button("Graj — poziom 5").get_rect().get_center());await frames()
 	check(ads.fullscreen and main.screen=="ad_transition" and store.data.monetization.metrics.automatic==1,"real Next click waits for a ready interstitial only at result boundary")

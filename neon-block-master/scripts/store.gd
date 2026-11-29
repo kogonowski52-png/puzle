@@ -104,6 +104,9 @@ func load_data() -> void:
 		if validate(parsed):
 			data = defaults()
 			data.merge(parsed,true)
+			# Older policies could leave a misleading time/level skip in diagnostics.
+			var previous_skip: String=str(data.monetization.get("last_skip",""))
+			if previous_skip.contains("za mało czasu") or previous_skip.contains("not enough active time") or previous_skip.contains("poziomy 1–3"): data.monetization.erase("last_skip")
 			if not parsed.has("tutorial_done"): data.tutorial_done = int(data.stats.moves)>0
 			unlock_daily_theme()
 			var next := Campaign.next_level(data.campaign.completed)
@@ -502,4 +505,4 @@ func monetization_details() -> String:
 	var claims:=0
 	for entry in state.daily_double.values():
 		if entry.claimed: claims+=1
-	return "LOCAL monetization (since 2.0.2, this save only, no game-wide analytics):\nSDK shows: automatic=%d, rescue=%d, hammer restart=%d, Daily double=%d, pack=%d, other=%d\nAfter automatic: first move=%d, left without move=%d, unresolved=%d\nGate: %.1fs active, %d completed; day %s: shown=%d, reserved/uncertain=%d\nDaily doubles claimed=%d; ready offers=%d, clicks=%d" % [int(values.automatic),int(values.rescue),int(values.hammer_restart),int(values.daily_double),int(values.pack),int(values.other),int(values.first_moves),int(values.left_without_move),0 if state.followup.is_empty() else 1,float(state.active_seconds),int(state.completed),state.day,int(state.daily_automatic),state.reservations.size(),claims,int(values.daily_double_offers),int(values.daily_double_clicks)]
+	return "LOCAL monetization (since 2.0.2, this save only, no game-wide analytics):\nSDK shows: automatic=%d, rescue=%d, hammer restart=%d, Daily double=%d, pack=%d, other=%d\nAfter automatic: first move=%d, left without move=%d, unresolved=%d\nGate: Próg czasu wyłączony / Time threshold disabled, %d completed; day %s: shown=%d, reserved/uncertain=%d\nDaily doubles claimed=%d; ready offers=%d, clicks=%d" % [int(values.automatic),int(values.rescue),int(values.hammer_restart),int(values.daily_double),int(values.pack),int(values.other),int(values.first_moves),int(values.left_without_move),0 if state.followup.is_empty() else 1,int(state.completed),state.day,int(state.daily_automatic),state.reservations.size(),claims,int(values.daily_double_offers),int(values.daily_double_clicks)]

@@ -98,8 +98,8 @@ func run() -> void:
 	var ad_probe = AdProbe.new()
 	var previous_adapter = ads.adapter
 	ads.adapter = ad_probe
-	store.data.monetization.active_seconds=300
-	store.data.monetization.completed=3
+	store.data.monetization.active_seconds=0
+	store.data.monetization.completed=2
 	var forwarded:Dictionary={"value":false}
 	ads.transition(func():forwarded.value=true,{"boundary":"campaign_win_next","source_level":4,"next_level":5})
 	check(ad_probe.shown==0 and forwarded.value and ads.reward_available(),"Neon Plus stops automatic ads while leaving rewarded ads voluntary")

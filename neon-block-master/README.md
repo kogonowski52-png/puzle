@@ -1,3 +1,5 @@
+Aktualne reklamy **2.0.4 / kod 17**: [wynik prób, zasady i instrukcja telefonu](docs/AUTOMATIC-2.0.4.md). Automatyczna po 2 zakończonych partiach, **bez progu czasu**, limity 4/sesję i 8/dzień, ochrona samego samouczka. [Pliki do pobrania](https://github.com/kogonowski52-png/puzle/tree/apk-download). Faktycznej emisji Google na Androidzie nie potwierdzono w chmurze; zakres kontrolowanych testów SDK jest opisany w raporcie.
+
 Aktualizacja reklam **2.0.3 / kod 16**: [co zmieniono, wynik testów i instrukcja telefonu](docs/AUTO-RETRY-2.0.3.md). Automatyczne po 2 zakończonych próbach i 120 s aktywnej gry, także po porażce i w Classic/Time Attack. APK testowe i paczka AAB do podpisania są na gałęzi [apk-download](https://github.com/kogonowski52-png/puzle/tree/apk-download). Faktycznej emisji Google na Androidzie nie potwierdzono w tym środowisku.
 
 # Neon Block Master 2.0.2 / kod 15 — wspólna monetyzacja

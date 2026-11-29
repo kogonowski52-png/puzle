@@ -37,7 +37,7 @@ func frames() -> void:
 	for frame in 9: await process_frame
 func context(level:=4) -> Dictionary: return {"boundary":"campaign_win_next","source_level":level,"next_level":level+1}
 func eligible_state() -> void:
-	store.data.monetization.active_seconds=300.0;store.data.monetization.completed=3
+	store.data.monetization.active_seconds=120.0;store.data.monetization.completed=2
 func preload_auto(uid:=1) -> void:
 	if adapter.interstitial!=null: adapter.interstitial.destroy()
 	adapter.interstitial=InterstitialAd.new(uid)
@@ -61,17 +61,17 @@ func run() -> void:
 	adapter.reward_failed.connect(func():ads.last_reward=ads.previous_reward_time)
 	# Both requirements must be met; protected levels and Plus override all thresholds.
 	eligible_state()
-	check(ads.automatic_eligible(context()),"3 completions AND 300 active seconds allow an eligible victory boundary")
-	store.data.monetization.completed=2
-	check(not ads.automatic_eligible(context()),"two completed runs are insufficient")
-	eligible_state();store.data.monetization.active_seconds=299.99
-	check(not ads.automatic_eligible(context()),"less than five active minutes is insufficient")
+	check(ads.automatic_eligible(context()),"2 completions AND 120 active seconds allow an eligible victory boundary")
+	store.data.monetization.completed=1
+	check(not ads.automatic_eligible(context()),"one completed run is insufficient")
+	eligible_state();store.data.monetization.active_seconds=119.99
+	check(not ads.automatic_eligible(context()),"less than two active minutes is insufficient")
 	eligible_state()
 	for level in [1,2,3]: check(not ads.automatic_eligible(context(level)),"first three campaign levels never trigger automatic ads")
 	store.data.neon_plus=true
 	check(not ads.automatic_eligible(context()),"Neon Plus disables automatic ads")
 	store.data.neon_plus=false
-	check(not ads.automatic_eligible({"boundary":"retry","source_level":4,"next_level":5}),"free loss retry is never an automatic opportunity")
+	check(not ads.automatic_eligible({"boundary":"retry","source_level":4,"next_level":5}),"unsupported boundaries never trigger automatic ads")
 	ads.session_automatic=2
 	check(not ads.automatic_eligible(context()),"two automatic ads exhaust session budget")
 	ads.session_automatic=0;store.data.monetization.daily_automatic=4
@@ -114,7 +114,7 @@ func run() -> void:
 	eligible_state();native_auto.mode="failure";preload_auto(2);destination.called=0
 	ads.transition(func():destination.called+=1,context(5));await frames()
 	check(destination.called==1 and store.data.monetization.daily_automatic==1 and store.data.monetization.reservations.is_empty(),"show failure proceeds and releases unshown reservation")
-	check(store.data.monetization.active_seconds>=300 and store.data.monetization.completed>=3,"failed show does not falsely reset frequency counters")
+	check(store.data.monetization.active_seconds>=120 and store.data.monetization.completed>=2,"failed show does not falsely reset frequency counters")
 	native_auto.mode="hold"
 	# Persisted daily counts and uncertain reservations survive process/session restart.
 	store.data.monetization.daily_automatic=4;store.save();store.load_data();ads.session_automatic=0
@@ -135,7 +135,7 @@ func run() -> void:
 	store.record_completed_run("continued-run")
 	check(store.data.monetization.completed==1,"one run completion is counted once within a fullscreen interval")
 	store.reset_fullscreen_gate();store.record_completed_run("continued-run")
-	check(store.data.monetization.completed==1,"a continued run may finish again after a new fullscreen ad interval")
+	check(store.data.monetization.completed==0,"the same completed run cannot be recounted after a fullscreen reset")
 	# Daily base is offline, optional +80 is a separate once-per-date durable receipt.
 	store.data=store.defaults();drop_reward();native_reward.mode="offline";adapter.load_rewarded();await frames()
 	main.new_game("daily");main.model.target=10;main.model.hand=[{"shape":[[0,0]],"color":1},{},{}];main.apply_move(0,Vector2i.ZERO)

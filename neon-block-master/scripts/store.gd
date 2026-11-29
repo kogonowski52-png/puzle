@@ -303,7 +303,8 @@ func complete_campaign(board) -> bool:
 	var id := int(board.campaign.level)
 	board.ended = true
 	count_level(id,"wins")
-	record_completed_run("campaign:"+str(board.campaign.attempt))
+	if not board.completion_recorded: record_completed_run("campaign:"+str(board.campaign.attempt))
+	board.completion_recorded=true
 	data.stats.games += 1
 	if not data.campaign.completed.any(func(done): return int(done)==id):
 		data.campaign.completed.append(id)
@@ -315,6 +316,7 @@ func complete_campaign(board) -> bool:
 	if save(): return true
 	data = before
 	board.ended = false
+	board.completion_recorded=false
 	return false
 
 func claim_campaign_rescue(attempt: String) -> bool:
@@ -352,6 +354,9 @@ func claim_campaign_hammer_restart(source_attempt: String) -> bool:
 	var receipts: Array = data.campaign.get("hammer_restart_receipts",[])
 	if source_attempt in receipts: return false
 	var before := data.duplicate(true)
+	var prior_count: int=int(data.monetization.completed)
+	record_completed_run("campaign:"+source_attempt)
+	data.monetization.completed=prior_count
 	var fresh := Board.new()
 	Campaign.begin(fresh,int(board.campaign.level))
 	fresh.campaign.bonus_hammer = 1
@@ -398,7 +403,7 @@ func metric(kind: String) -> void:
 func reset_fullscreen_gate() -> void:
 	data.monetization.active_seconds=0.0
 	data.monetization.completed=0
-	data.monetization.completed_ids=[]
+	# Keep the durable dedup ledger across fullscreen resets (same attempt != new run).
 
 func reserve_automatic(id: String) -> bool:
 	policy_day()
@@ -421,7 +426,7 @@ func automatic_presented(id: String, context: Dictionary) -> bool:
 	reset_fullscreen_gate()
 	metric("automatic")
 	if not state.followup.is_empty(): metric("left_without_move")
-	state.followup={"id":id,"run":"","mode":"campaign","level":int(context.next_level)}
+	state.followup={"id":id,"run":"","mode":str(context.get("next_mode","campaign")),"level":int(context.get("next_level",0))}
 	save()
 	return true
 

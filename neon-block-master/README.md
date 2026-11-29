@@ -1,3 +1,5 @@
+Aktualizacja reklam **2.0.3 / kod 16**: [co zmieniono, wynik testów i instrukcja telefonu](docs/AUTO-RETRY-2.0.3.md). Automatyczne po 2 zakończonych próbach i 120 s aktywnej gry, także po porażce i w Classic/Time Attack. APK testowe i paczka AAB do podpisania są na gałęzi [apk-download](https://github.com/kogonowski52-png/puzle/tree/apk-download). Faktycznej emisji Google na Androidzie nie potwierdzono w tym środowisku.
+
 # Neon Block Master 2.0.2 / kod 15 — wspólna monetyzacja
 
 Wspólny budżet 3 zakończonych partii + 5 minut aktywnej gry, maks. 2 automatyczne

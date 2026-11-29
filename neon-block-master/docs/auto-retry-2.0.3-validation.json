@@ -1,0 +1,158 @@
+{
+  "version_name": "2.0.3",
+  "version_code": 16,
+  "source_branch": "auto-retry-2.0.3",
+  "policy": {
+    "completed_runs": 2,
+    "active_seconds": 120,
+    "max_per_session": 2,
+    "max_per_day": 4,
+    "protected_campaign_levels": [
+      1,
+      2,
+      3
+    ],
+    "boundaries": [
+      "campaign_retry",
+      "campaign_win_next",
+      "classic_retry",
+      "time_retry"
+    ]
+  },
+  "tests": {
+    "compiled_game_tests": {
+      "core": 2797,
+      "billing": 114,
+      "interaction": 166,
+      "v2": 1183,
+      "campaign": 121,
+      "campaign_ads": 22,
+      "hammer_restart": 63,
+      "monetization": 58,
+      "auto_retry": 34
+    },
+    "python_tests": 22,
+    "actual_ui_assertions": 5,
+    "two_real_level4_losses_and_retry_buttons": true,
+    "clock_in_exact_case": "controlled input into actual main._process clock, 61 + 61 seconds; not Android wall time",
+    "native_sdk_events": "controlled fixture using real GDScript adapter, not Google ad delivery",
+    "offline_skip_and_show_failure_no_reset": true,
+    "duplicate_callbacks_one_restart": true,
+    "rewarded_continuation_excludes_automatic": true,
+    "classic_time_retries": true,
+    "saved_result_dedup_after_cold_start_and_ledger_trimming": true,
+    "neon_plus_suppression": true,
+    "test_ad_display_on_android_verified": false,
+    "production_ad_delivery_verified": false,
+    "android_device_execution_verified": false,
+    "reason": "ADB has no devices; emulator and /dev/kvm unavailable",
+    "local_metrics_only": true
+  },
+  "apk": {
+    "artifact": "neon-block-master-2.0.3-auto-retry-test.apk",
+    "sha256": "b64f7847549f298415a7e1ee80a4734d18dbafd971e1bdc18e9caea8a1373410",
+    "bytes": 89769989,
+    "package": "com.neonblockmaster.puzzle.preview",
+    "version_name": "2.0.3",
+    "version_code": 16,
+    "official_google_test_units": true,
+    "purchases_disabled": true,
+    "separate_save_and_package_from_play": true,
+    "signature_v2_v3_verified": true,
+    "certificate_sha256": "2911ae6515a1cdd450467ec71f016313353a461bc50fa96f7cdd04a904646f7f",
+    "native_module_definitions_verified": true,
+    "native_zip_offsets_16kb": {
+      "lib/arm64-v8a/libc++_shared.so": 9666560,
+      "lib/arm64-v8a/libgodot_android.so": 11042816
+    },
+    "elf_load_alignment": {
+      "lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "game_scripts_identical_to_production_aab": [
+      "assets/scripts/ad_policy.gdc",
+      "assets/scripts/admob_adapter.gdc",
+      "assets/scripts/ads.gdc",
+      "assets/scripts/app_config.gdc",
+      "assets/scripts/backdrop.gdc",
+      "assets/scripts/billing.gdc",
+      "assets/scripts/board.gdc",
+      "assets/scripts/board_view.gdc",
+      "assets/scripts/campaign.gdc",
+      "assets/scripts/cosmetic_preview.gdc",
+      "assets/scripts/main.gdc",
+      "assets/scripts/parent_gate.gdc",
+      "assets/scripts/sound.gdc",
+      "assets/scripts/store.gdc",
+      "assets/scripts/theme_preview.gdc"
+    ],
+    "physical_android_execution_verified": false,
+    "test_ad_display_verified": false
+  },
+  "production_aab": {
+    "artifact": "neon-block-master-production-candidate-unsigned.aab",
+    "sha256": "95c6690b9bc5214159e11e54c4761ec068ba9d6090b155bca0ce22cedf420f8d",
+    "bytes": 34019671,
+    "package": "com.neonblockmaster.puzzle",
+    "version_code": "16",
+    "version_name": "2.0.3",
+    "mode": "production",
+    "admob": {
+      "app_id": "ca-app-pub-5988667220268461~2690935374",
+      "rewarded_id": "ca-app-pub-5988667220268461/2523414410",
+      "interstitial_id": "ca-app-pub-5988667220268461/3644924391"
+    },
+    "signed": false,
+    "debuggable": false,
+    "elf_alignment": {
+      "base/lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "base/lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "artifact_checks_passed": true,
+    "campaign_levels": 10,
+    "billing_library": "8.0.0",
+    "billing_configured": true,
+    "billing_products": {
+      "neon_plus": "neon_plus",
+      "rescue_pack": "rescue_pack_10_20"
+    },
+    "live_payments_verified": false,
+    "play_approval_verified": false,
+    "device_ad_serving_verified": false
+  },
+  "ui_profiles": [
+    [
+      720,
+      1280
+    ],
+    [
+      1080,
+      2400
+    ],
+    [
+      800,
+      1280
+    ],
+    [
+      1600,
+      2560
+    ]
+  ],
+  "play_production_published": false
+}

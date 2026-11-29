@@ -1,12 +1,22 @@
 extends RefCounted
 ## One frequency policy, shared across game modes and fullscreen placements.
-const LIMITS := {"completed_runs":3,"active_seconds":300.0,"per_session":2,"per_day":4,"free_campaign_levels":3,"rewarded_cooldown_seconds":60.0}
+const LIMITS := {"completed_runs":2,"active_seconds":120.0,"per_session":2,"per_day":4,"free_campaign_levels":3,"rewarded_cooldown_seconds":60.0}
+static func skip_reason(state: Dictionary, session_count: int, context: Dictionary, plus: bool) -> String:
+	if plus: return "Neon Plus"
+	if not context.get("boundary","") in ["campaign_win_next","campaign_retry","classic_retry","time_retry"]: return "niewłaściwe przejście / outside result boundary"
+	if context.boundary.begins_with("campaign") and (int(context.get("source_level",0))<=int(LIMITS.free_campaign_levels) or int(context.get("next_level",0))<=int(LIMITS.free_campaign_levels)): return "samouczek / tutorial (poziomy 1–3)"
+	if int(state.completed)<int(LIMITS.completed_runs): return "za mało partii / not enough completed runs"
+	if float(state.active_seconds)<float(LIMITS.active_seconds): return "za mało czasu / not enough active time"
+	if session_count>=int(LIMITS.per_session): return "limit sesji / session cap"
+	if int(state.daily_automatic)+state.reservations.size()>=int(LIMITS.per_day): return "limit dzienny / daily cap"
+	return ""
 static func eligible(state: Dictionary, session_count: int, context: Dictionary, plus: bool) -> bool:
-	return not plus and context.get("boundary","")=="campaign_win_next" and int(context.get("source_level",0))>int(LIMITS.free_campaign_levels) and int(context.get("next_level",0))>int(LIMITS.free_campaign_levels) and int(state.completed)>=int(LIMITS.completed_runs) and float(state.active_seconds)>=float(LIMITS.active_seconds) and session_count<int(LIMITS.per_session) and int(state.daily_automatic)+state.reservations.size()<int(LIMITS.per_day)
+	return skip_reason(state,session_count,context,plus).is_empty()
 static func defaults() -> Dictionary:
 	return {"active_seconds":0.0,"completed":0,"completed_ids":[],"day":"","daily_automatic":0,"reservations":[],"followup":{},"metrics":{"automatic":0,"rescue":0,"hammer_restart":0,"daily_double":0,"pack":0,"other":0,"first_moves":0,"left_without_move":0,"skipped_not_ready":0,"daily_double_offers":0,"daily_double_clicks":0,"daily_double_awards":0},"daily_double":{}}
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	if not data.get("last_skip","") is String or str(data.get("last_skip","")).length()>16384: return false
 	for key in ["active_seconds","completed","daily_automatic"]:
 		var value=data.get(key)
 		if not (value is float or value is int) or not is_finite(float(value)) or value<0 or value>1000000000: return false

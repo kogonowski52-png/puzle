@@ -12,4 +12,5 @@ XDG_DATA_HOME="$test_data/campaign" timeout 90s godot --headless --path . --scri
 XDG_DATA_HOME="$test_data/campaign_ads" timeout 90s godot --headless --path . --script tests/campaign_ads.gd
 XDG_DATA_HOME="$test_data/hammer_restart" timeout 90s godot --headless --path . --script tests/hammer_restart.gd
 XDG_DATA_HOME="$test_data/monetization" timeout 120s godot --headless --path . --script tests/monetization.gd
+XDG_DATA_HOME="$test_data/auto_retry" timeout 120s godot --headless --path . --script tests/auto_retry.gd
 python3 -m unittest discover -s tests -p 'test_*.py'

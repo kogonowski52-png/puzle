@@ -150,6 +150,7 @@ func button(parent: Node, text: String, rect: Rect2, action: Callable, primary :
 	b.add_theme_stylebox_override("focus",style(Color(0,0,0,0),PURPLE))
 	b.disabled = disabled
 	b.pressed.connect(func():
+		if Ads.fullscreen or transition_pending: return
 		Sound.play("click")
 		action.call())
 	parent.add_child(b)
@@ -248,6 +249,8 @@ func request_start(mode: String) -> void:
 	else: new_game(mode)
 
 func new_game(mode: String) -> void:
+	finalize_departed_run()
+	finalize_departed_run(Board.restore(Store.data.session))
 	Store.data.result_bonus = {}
 	model = Board.new()
 	model.begin(mode,Store.today())
@@ -476,7 +479,7 @@ func _process(delta: float) -> void:
 	ad_ui_clock += delta
 	if ad_ui_clock>=1:
 		ad_ui_clock = 0
-		if is_instance_valid(ad_state_label): ad_state_label.text = Ads.status_text()
+		if is_instance_valid(ad_state_label): ad_state_label.text = (Ads.automatic_status_text()+"\n\nZ nagrodą / Rewarded: "+Ads.status_text()) if screen=="ad_status" else Ads.status_text()
 		if is_instance_valid(ad_detail_label): ad_detail_label.text = Ads.details_text()
 		if screen=="boosters" and is_instance_valid(rescue_ad_button): update_rescue_ad_button()
 		if screen=="campaign_rescue": update_campaign_reward_button()
@@ -532,7 +535,10 @@ func finish(success := false) -> void:
 	model.ended = true
 	Store.data.stats.games += 1
 	if model.run_id.is_empty(): model.run_id=Crypto.new().generate_random_bytes(16).hex_encode()
-	Store.record_completed_run(run_key())
+	# A revivable loss is finalized only after the player chooses to leave it.
+	if success or model.mode=="daily" or (model.mode=="time" and model.remaining<=0):
+		if not model.completion_recorded: Store.record_completed_run(run_key())
+		model.completion_recorded=true
 	result_reward = 0
 	if model.score > Store.data.best[model.mode]:
 		Store.data.best[model.mode] = model.score
@@ -558,7 +564,7 @@ func result_screen() -> void:
 	label(ui,"+"+str(result_reward)+" NEON COINS",20,Vector2(44,544),Vector2(632,44),CYAN)
 	label(ui,t("Pieczątki Daily · %d z 5","Daily stamps · %d of 5") % mini(5,Store.daily_stamps()) if success else t("Ruchy: %d  •  Linie: %d","Moves: %d  •  Lines: %d") % [model.moves,model.lines],18,Vector2(48,590),Vector2(624,36),MUTED)
 	button(ui,t("Jeszcze raz","Play again"),Rect2(48,655,624,74),func():
-		new_game(model.mode),true)
+		result_next(model.mode),true)
 	if model.mode!="daily" and Store.data.boosts.hammer>0 and not (model.mode=="time" and model.remaining<=0):
 		button(ui,t("Użyj posiadanego młotka ×%d","Use an owned hammer ×%d") % int(Store.data.boosts.hammer),Rect2(60,745,600,62),resume_result_hammer).add_theme_font_size_override("font_size",20)
 	var can_revive := AppConfig.advertising_enabled() and not model.revived and model.mode!="daily" and not (model.mode=="time" and model.remaining<=0)
@@ -934,11 +940,11 @@ func ad_status() -> void:
 	header(t("Reklamy — status","Ads — status"))
 	notice.position = Vector2(44,145)
 	notice.size = Vector2(632,60)
-	ad_state_label = label(ui,Ads.status_text(),21,Vector2(44,220),Vector2(632,180),CYAN)
+	ad_state_label = label(ui,Ads.automatic_status_text()+"\n\nZ nagrodą / Rewarded: "+Ads.status_text(),17,Vector2(44,195),Vector2(632,260),CYAN)
 	ad_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(44,430)
-	scroll.size = Vector2(632,520)
+	scroll.position = Vector2(44,475)
+	scroll.size = Vector2(632,475)
 	ui.add_child(scroll)
 	var details := Label.new()
 	details.custom_minimum_size = Vector2(600,0)
@@ -1118,10 +1124,9 @@ func no_moves() -> void:
 		finish()
 		return
 	cancel_drag()
-	Store.record_completed_run(run_key())
 	checkpoint()
 	screen = "rescue"
-	var actions: Array = [[t("Zagraj ponownie za darmo","Play again for free"),func(): new_game(model.mode)]]
+	var actions: Array = [[t("Zagraj ponownie za darmo","Play again for free"),func(): result_next(model.mode)]]
 	if Store.data.boosts.hammer>0:
 		actions.append([t("Użyj Młotka 3×3","Use a 3×3 Hammer"),func(): game_screen(); select_hammer()])
 	if Store.data.boosts.shuffle>0:
@@ -1160,6 +1165,8 @@ func play_campaign() -> void:
 
 func start_campaign(id: int) -> void:
 	if Campaign.definition(id).is_empty(): return
+	finalize_departed_run()
+	finalize_departed_run(Board.restore(Store.data.campaign.session))
 	model = Board.new()
 	Campaign.begin(model,id)
 	Store.count_level(id,"starts")
@@ -1197,7 +1204,6 @@ func campaign_result() -> void:
 func campaign_failure() -> void:
 	cancel_drag()
 	model.campaign.failed = true
-	Store.record_completed_run(run_key())
 	if not model.campaign.rescue_used and not model.campaign.offered:
 		model.campaign.plan = Campaign.rescue_plan(model)
 		model.campaign.offered = true
@@ -1220,7 +1226,7 @@ func campaign_rescue_screen() -> void:
 	ui.add_child(preview)
 	label(ui,t("Twój wynik: %d","Your score: %d") % model.score,22,Vector2(36,623),Vector2(648,46),WHITE,true)
 	button(ui,t("Zagraj ponownie za darmo","Play again for free"),Rect2(44,680,632,64),func():
-		if not Ads.fullscreen: start_campaign(int(c.level)),true).add_theme_font_size_override("font_size",23)
+		result_next("campaign",int(c.level)),true).add_theme_font_size_override("font_size",23)
 	var trial_hammer := int(c.get("bonus_hammer",0))>0
 	var owned_count := int(c.get("bonus_hammer",0)) if trial_hammer else int(Store.data.boosts.hammer)
 	button(ui,(t("Użyj młotka z próby ×%d","Use this attempt's hammer ×%d") if trial_hammer else t("Użyj posiadanego młotka ×%d","Use an owned hammer ×%d")) % owned_count,Rect2(44,754,632,54),begin_failure_hammer,false,owned_count<1).add_theme_font_size_override("font_size",19)
@@ -1326,18 +1332,40 @@ This device save • no server or data uploads."),18,Vector2(44,155),Vector2(632
 		if model!=null and model.mode=="campaign" and model.campaign.failed: campaign_rescue_screen()
 		else: menu())
 
+func finalize_departed_run(source = null) -> void:
+	# A failed board is resumable until the player chooses to leave it. Inspect
+	# its saved copy as well when starting after a cold application launch.
+	var board=source if source!=null else model
+	if board==null or board.completion_recorded: return
+	var finished: bool=board.ended or (board.mode=="campaign" and board.campaign.failed) or not board.has_moves() or (board.mode=="time" and board.remaining<=0)
+	if not finished: return
+	if board.mode!="campaign" and board.run_id.is_empty(): board.run_id=Crypto.new().generate_random_bytes(16).hex_encode()
+	var key: String="campaign:"+str(board.campaign.attempt) if board.mode=="campaign" else str(board.run_id)
+	Store.record_completed_run(key)
+	board.completion_recorded=true
+	if board.mode=="campaign": Store.data.campaign.session=board.snapshot()
+	else: Store.data.session=board.snapshot()
+	Store.save()
+
 func campaign_next(next_level: int) -> void:
-	if screen!="campaign_result" or transition_pending: return
+	if screen!="campaign_result": return
+	result_next("campaign",next_level)
+
+func result_next(mode: String, level := 0) -> void:
+	if not screen in ["campaign_result","campaign_rescue","result","rescue"] or transition_pending or Ads.fullscreen: return
+	var boundary: String="campaign_win_next" if screen=="campaign_result" else ("campaign_retry" if mode=="campaign" else mode+"_retry")
+	var source_level:=int(model.campaign.level) if model.mode=="campaign" else 0
+	finalize_departed_run()
 	transition_pending=true
-	var source_level:=int(model.campaign.level)
 	screen="ad_transition"
 	Ads.transition(func():
 		if not is_instance_valid(self): return
 		transition_pending=false
-		start_campaign(next_level)
+		if mode=="campaign": start_campaign(level)
+		else: new_game(mode)
 		if not app_active:
 			resume_transition_on_focus=true
-			pause_game(),{"boundary":"campaign_win_next","source_level":source_level,"next_level":next_level})
+			pause_game(),{"boundary":boundary,"source_level":source_level,"next_level":level,"next_mode":mode})
 
 func begin_failure_hammer() -> void:
 	if screen!="campaign_rescue": return

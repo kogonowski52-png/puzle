@@ -14,6 +14,10 @@ var start_after := 0.0
 var startup_error := ""
 var previous_reward_time := -10000.0
 var session_automatic := 0
+var last_automatic_skip: String:
+	get: return str(Store.data.monetization.get("last_skip","Jeszcze nie sprawdzano przejścia / no result transition yet"))
+	set(value): Store.data.monetization["last_skip"]=value.left(16384)
+var automatic_show_seen := false
 var automatic_id := ""
 var automatic_context: Dictionary = {}
 var active_reward_kind := "other"
@@ -86,6 +90,7 @@ func device_status(pl: bool) -> String:
 func details_text() -> String:
 	var result := "Neon Block Master / "+str(ProjectSettings.get_setting("application/config/version","unknown"))+"\n"
 	result += "Google Mobile Ads / production units\n" if AppConfig.production() else "Google Mobile Ads / test units\n"
+	result += automatic_status_text()+"\n\nRewarded / z nagrodą: "+status_text()+"\n"
 	result += "Automatic policy: session=%d/%d, Plus=%s, limits=%s\n" % [session_automatic,int(Policy.LIMITS.per_session),Store.data.neon_plus or Store.data.ad_free,JSON.stringify(Policy.LIMITS)]
 	result += "Play ownership resolved: %s\n" % Billing.ownership_known
 	if adapter==null:
@@ -132,28 +137,55 @@ func _reward_was_presented() -> void:
 	Store.metric(active_reward_kind)
 	Store.save()
 
-func automatic_eligible(context: Dictionary) -> bool:
+func automatic_reason(context: Dictionary) -> String:
 	Store.policy_day()
-	return Policy.eligible(Store.data.monetization,session_automatic,context,Store.data.neon_plus or Store.data.ad_free) and AppConfig.ads_allowed() and Billing.automatic_entitlement_ready() and not dragging and not fullscreen and automatic_id.is_empty()
+	var reason:=Policy.skip_reason(Store.data.monetization,session_automatic,context,Store.data.neon_plus or Store.data.ad_free)
+	if not reason.is_empty(): return reason
+	if not AppConfig.ads_allowed(): return "reklamy wyłączone w konfiguracji / disabled"
+	if not Billing.automatic_entitlement_ready(): return "oczekiwanie na przywrócenie Neon Plus / ownership unresolved"
+	if dragging or fullscreen or not automatic_id.is_empty(): return "inne przejście lub reklama w toku / busy"
+	return ""
+
+func automatic_eligible(context: Dictionary) -> bool:
+	return automatic_reason(context).is_empty()
+
+func automatic_ready_text() -> String:
+	if adapter==null: return "AdMob: brak modułu / SDK unavailable"
+	if not adapter.consent_ready: return "AdMob: oczekiwanie na UMP / consent pending"
+	if adapter.interstitial!=null: return "AdMob: gotowa / ready"
+	if adapter.interstitial_loading: return "AdMob: ładowanie / loading"
+	if not adapter.interstitial_error.is_empty(): return "AdMob: "+str(adapter.interstitial_error).left(220)
+	return "AdMob: niedostępna / not ready"
+
+func automatic_status_text() -> String:
+	var state: Dictionary=Store.data.monetization
+	return "Automatyczna / Automatic\nPartie %d/%d · aktywny czas %d/%d s\n%s\nOstatnie pominięcie / last skip: %s" % [int(state.completed),int(Policy.LIMITS.completed_runs),int(state.active_seconds),int(Policy.LIMITS.active_seconds),automatic_ready_text(),last_automatic_skip.left(220)]
 
 func transition(next: Callable, context: Dictionary) -> bool:
-	if not automatic_eligible(context):
+	var reason:=automatic_reason(context)
+	if not reason.is_empty():
+		last_automatic_skip=reason
 		next.call()
 		return false
 	if adapter==null or adapter.interstitial==null or not adapter.consent_ready:
+		last_automatic_skip=automatic_ready_text()
 		Store.metric("skipped_not_ready")
 		Store.save()
 		next.call()
 		return false
 	var id:=Crypto.new().generate_random_bytes(16).hex_encode()
 	if not Store.reserve_automatic(id):
+		last_automatic_skip="nie zapisano rezerwacji / save failed"
 		next.call()
 		return false
 	automatic_id=id
+	automatic_show_seen=false
 	automatic_context=context.duplicate(true)
 	var done:=func():
 		if automatic_id!=id: return
-		Store.release_automatic(id) # Also releases a failed/not-shown reservation.
+		if not automatic_show_seen:
+			last_automatic_skip="błąd wyświetlenia / show failed: "+adapter.interstitial_error if not adapter.interstitial_error.is_empty() else "SDK nie potwierdziło wyświetlenia / show not confirmed"
+		Store.release_automatic(id)
 		automatic_id=""
 		automatic_context={}
 		if next.is_valid(): next.call()
@@ -162,7 +194,9 @@ func transition(next: Callable, context: Dictionary) -> bool:
 
 func _automatic_was_presented() -> void:
 	if automatic_id.is_empty(): return
-	if Store.automatic_presented(automatic_id,automatic_context): session_automatic+=1
+	if Store.automatic_presented(automatic_id,automatic_context):
+		automatic_show_seen=true
+		session_automatic+=1
 
 func privacy() -> void:
 	if adapter != null: adapter.privacy()

@@ -2,12 +2,13 @@ extends Node
 ## Recoverable atomic JSON saves, no external services.
 const Board = preload("res://scripts/board.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const AdPolicy = preload("res://scripts/ad_policy.gd")
 const PATH := "user://progress.json"
 var data: Dictionary
 var save_ok := true
 
 func defaults() -> Dictionary:
-	return {"version":1,"coins":0,"themes":["neon"],"theme":"neon","effects":["spark"],"effect":"spark",
+	return {"version":1,"monetization":AdPolicy.defaults(),"coins":0,"themes":["neon"],"theme":"neon","effects":["spark"],"effect":"spark",
 		"settings":{"sound":true,"music":true,"vibration":true,"language":"pl"},
 		"best":{"classic":0,"time":0,"daily":0},"stats":{"games":0,"moves":0,"lines":0,"points":0},
 		"daily":{},"login":"","session":{},"ad_free":false,"lab_charges":0,"result_bonus":{},"age_band":"unknown","age_choice_made":false,
@@ -88,6 +89,7 @@ func validate(value: Variant) -> bool:
 	if not hammer_metrics is Dictionary: return false
 	for key in ["offers","clicks","shown","awarded"]:
 		if not _number(hammer_metrics.get(key)): return false
+	if not AdPolicy.valid(value.get("monetization",AdPolicy.defaults())): return false
 	if not value.session.is_empty() and Board.restore(value.session) == null: return false
 	return true
 
@@ -144,6 +146,7 @@ func login_reward() -> int:
 func daily_reward(date: String) -> int:
 	if data.daily.get(date,false): return 0
 	data.daily[date] = true
+	data.monetization.daily_double[date] = {"amount":80,"claimed":false,"offered":false}
 	unlock_daily_theme()
 	data.coins += 80
 	return 80
@@ -300,6 +303,7 @@ func complete_campaign(board) -> bool:
 	var id := int(board.campaign.level)
 	board.ended = true
 	count_level(id,"wins")
+	record_completed_run("campaign:"+str(board.campaign.attempt))
 	data.stats.games += 1
 	if not data.campaign.completed.any(func(done): return int(done)==id):
 		data.campaign.completed.append(id)
@@ -334,6 +338,7 @@ func tester_details() -> String:
 	lines.append("Continuation ready offers=%d (screen offers above also include unavailable ads)" % int(data.tester.rescue.get("available_offers",0)))
 	var hammer: Dictionary = data.tester.get("hammer_restart",{"offers":0,"clicks":0,"shown":0,"awarded":0})
 	lines.append("Hammer restart: ready offers=%d, clicks=%d, SDK shown=%d, rewarded new attempts=%d" % [int(hammer.offers),int(hammer.clicks),int(hammer.shown),int(hammer.awarded)])
+	lines.append(monetization_details())
 	lines.append("Daily: %d different completed dates (local clock)" % daily_stamps())
 	return "\n".join(lines)
 
@@ -371,3 +376,125 @@ func use_campaign_hammer(attempt: String, at: Vector2i) -> Array:
 	if save(): return cleared
 	data = before
 	return []
+
+func policy_day() -> void:
+	var state: Dictionary = data.monetization
+	# Backwards clock changes do not reopen a daily budget.
+	if state.day.is_empty() or today()>state.day:
+		state.day=today();state.daily_automatic=0;state.reservations=[]
+
+func record_completed_run(key: String) -> void:
+	var state: Dictionary = data.monetization
+	if key.is_empty() or key in state.completed_ids: return
+	state.completed_ids.append(key)
+	while state.completed_ids.size()>256: state.completed_ids.pop_front()
+	state.completed=mini(1000000000,int(state.completed)+1)
+
+func metric(kind: String) -> void:
+	var values: Dictionary = data.monetization.metrics
+	if not values.has(kind): kind="other"
+	values[kind]=mini(1000000000,int(values[kind])+1)
+
+func reset_fullscreen_gate() -> void:
+	data.monetization.active_seconds=0.0
+	data.monetization.completed=0
+	data.monetization.completed_ids=[]
+
+func reserve_automatic(id: String) -> bool:
+	policy_day()
+	var before:=data.duplicate(true)
+	data.monetization.reservations.append(id)
+	if save(): return true
+	data=before
+	return false
+
+func release_automatic(id: String) -> void:
+	data.monetization.reservations.erase(id)
+	save()
+
+func automatic_presented(id: String, context: Dictionary) -> bool:
+	var state: Dictionary = data.monetization
+	if not id in state.reservations: return false
+	policy_day()
+	state.reservations.erase(id)
+	state.daily_automatic+=1
+	reset_fullscreen_gate()
+	metric("automatic")
+	if not state.followup.is_empty(): metric("left_without_move")
+	state.followup={"id":id,"run":"","mode":"campaign","level":int(context.next_level)}
+	save()
+	return true
+
+func bind_followup(run: String, mode: String, level: int) -> void:
+	var follow: Dictionary = data.monetization.followup
+	if follow.is_empty(): return
+	if follow.run==run: return
+	if follow.run.is_empty() and follow.mode==mode and int(follow.level)==level:
+		follow.run=run
+	else:
+		metric("left_without_move")
+		data.monetization.followup={}
+
+func first_move(run: String) -> void:
+	var follow: Dictionary = data.monetization.followup
+	if not follow.is_empty() and follow.run==run:
+		metric("first_moves")
+		data.monetization.followup={}
+
+func daily_double_offer(day: String) -> Dictionary:
+	if day!=today() or not data.daily.get(day,false): return {}
+	return data.monetization.daily_double.get(day,{})
+
+func begin_daily_double(day: String) -> String:
+	var entry:=daily_double_offer(day)
+	if entry.is_empty() or entry.claimed: return ""
+	var before:=data.duplicate(true)
+	var token:=Crypto.new().generate_random_bytes(16).hex_encode()
+	entry.request=token
+	metric("daily_double_clicks")
+	if save(): return token
+	data=before
+	return ""
+
+func claim_daily_double(day: String, token := "") -> bool:
+	var entry: Dictionary = data.monetization.daily_double.get(day,{})
+	if entry.is_empty() or not data.daily.get(day,false) or entry.claimed or token.is_empty() or entry.get("request","")!=token: return false
+	var before:=data.duplicate(true)
+	data.coins+=int(entry.amount)
+	entry.claimed=true
+	metric("daily_double_awards")
+	if save(): return true
+	data=before
+	return false
+
+func recover_campaign_hammer(attempt: String, at: Vector2i, from_stock: bool) -> Array:
+	var board=Board.restore(data.campaign.session)
+	if board==null or board.mode!="campaign" or board.campaign.attempt!=attempt or not board.campaign.failed or board.ended: return []
+	if from_stock and data.boosts.hammer<1: return []
+	var bonus:=int(board.campaign.get("bonus_hammer",0))
+	if not from_stock and bonus<1: return []
+	var before:=data.duplicate(true)
+	board.campaign.failed=false
+	board.campaign.bonus_hammer=1
+	var cleared: Array = board.hammer(at)
+	if cleared.is_empty(): return []
+	if from_stock:
+		board.campaign.bonus_hammer=bonus
+		data.boosts.hammer-=1
+	board.campaign.limit=maxi(int(board.campaign.limit),board.moves+1)
+	board.campaign.hammer_hint_seen=true
+	if not board.has_moves():
+		var plan:=Campaign.rescue_plan(board)
+		board.hand=[{"shape":plan.shape.duplicate(true),"color":4},{"shape":[[0,0]],"color":1},{"shape":[[0,0],[1,0]],"color":2}]
+	data.campaign.session=board.snapshot()
+	if save(): return cleared
+	data=before
+	return []
+
+func monetization_details() -> String:
+	var state: Dictionary = data.monetization
+	var values: Dictionary = state.metrics
+	var claims:=0
+	for entry in state.daily_double.values():
+		if entry.claimed: claims+=1
+	return "LOCAL monetization (since 2.0.2, this save only, no game-wide analytics):\nSDK shows: automatic=%d, rescue=%d, hammer restart=%d, Daily double=%d, pack=%d, other=%d\nAfter automatic: first move=%d, left without move=%d, unresolved=%d\nGate: %.1fs active, %d completed; day %s: shown=%d, reserved/uncertain=%d\nDaily doubles claimed=%d; ready offers=%d, clicks=%d" % [int(values.automatic),int(values.rescue),int(values.hammer_restart),int(values.daily_double),int(values.pack),int(values.other),int(values.first_moves),int(values.left_without_move),0 if state.followup.is_empty() else 1,float(state.active_seconds),int(state.completed),state.day,int(state.daily_automatic),state.reservations.size(),claims,int(values.daily_double_offers),int(values.daily_double_clicks)]

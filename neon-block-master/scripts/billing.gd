@@ -11,6 +11,7 @@ var busy := false
 var configured := false
 var pending := false
 var restoring := false
+var ownership_known := false
 
 func _ready() -> void:
 	call_deferred("initialize")
@@ -58,6 +59,7 @@ func _native_event(payload: String) -> void:
 	if not event is Dictionary: return
 	match event.get("type",""):
 		"connected":
+			ownership_known=false
 			state = "ready"
 		"catalog":
 			products.clear()
@@ -76,6 +78,7 @@ func _native_event(payload: String) -> void:
 				busy = false
 				message.emit("save_failed")
 		"ownership":
+			ownership_known=true
 			# A successful authoritative query can revoke a refunded permanent product.
 			# Offline/error responses never remove a cached entitlement.
 			if event.get("plus",true)==false: Store.revoke_neon_plus()
@@ -100,3 +103,7 @@ func _native_event(payload: String) -> void:
 			if code in ["configuration_required","disconnected"]: state = code
 			message.emit(code)
 	changed.emit()
+
+func automatic_entitlement_ready() -> bool:
+	# A cold Android install must not show automatic ads to an owner before Play answers.
+	return OS.get_name()!="Android" or not configured or ownership_known

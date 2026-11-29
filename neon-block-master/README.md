@@ -1,3 +1,21 @@
+# Neon Block Master 2.0.2 / kod 15 — wspólna monetyzacja
+
+Wspólny budżet 3 zakończonych partii + 5 minut aktywnej gry, maks. 2 automatyczne
+na sesję i 4 dziennie. Automatyczna tylko przy Dalej po wygranej kampanii;
+poziomy 1–3 i darmowe restarty bez niej. Gotowa jednostka albo natychmiastowe
+pominięcie okazji. Każda pokazana rewarded zeruje oba progi, Neon Plus blokuje
+automatyczne. Daily ma dokładnie +80 raz na datę po earned, a własnego młotka
+można użyć na porażce. Produkty Play i ekran rodzica są zachowane.
+
+**[Wyniki prób, limity i zakres lokalnych/globalnych danych](docs/MONETIZATION-2.0.2.md)** ·
+[Gotowe pliki APK i AAB](https://github.com/kogonowski52-png/puzle/tree/apk-download).
+Testy kodu i uruchomionego interfejsu przeszły na kontrolowanych callbackach.
+Emisji Google i płatności na Androidzie nie potwierdzono — brak urządzenia.
+
+Archiwalna dokumentacja poprzednich wydań poniżej:
+
+---
+
 # Neon Block Master 2.0.1 / kod 14 — restart z młotkiem
 
 Nowy ekran przegranej: stale dostępny darmowy restart i jedna oferta reklamowa.

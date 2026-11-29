@@ -2,6 +2,7 @@ extends Node
 ## Classic Google Mobile Ads 24.9.0 / Poing 4.3.1. No mocked impressions.
 signal changed
 signal visibility(active: bool)
+signal interstitial_presented
 signal reward_presented
 signal reward_failed
 var rewarded: RewardedAd
@@ -346,8 +347,8 @@ func retry() -> void:
 		retry_interstitial_at = 0
 		load_interstitial()
 
-func show_interstitial() -> void:
-	if interstitial == null or not consent_ready: return
+func show_interstitial(done := Callable()) -> bool:
+	if interstitial == null or not consent_ready: return false
 	MobileAds.set_app_muted(not Store.data.settings.sound)
 	var ad := interstitial
 	interstitial = null
@@ -360,6 +361,13 @@ func show_interstitial() -> void:
 		ad.destroy()
 		visibility.emit(false)
 		load_interstitial()
+		if done.is_valid(): done.call_deferred()
+	var presented: Dictionary = {"value":false}
+	full.on_ad_showed_full_screen_content = func():
+		if presented.value or state.closed: return
+		presented.value=true
+		record("SDK potwierdziło reklamę automatyczną","automatic_presented")
+		interstitial_presented.emit()
 	full.on_ad_dismissed_full_screen_content = cleanup
 	full.on_ad_failed_to_show_full_screen_content = func(error):
 		interstitial_error = describe_error(error)
@@ -368,6 +376,7 @@ func show_interstitial() -> void:
 	ad.full_screen_content_callback = full
 	visibility.emit(true)
 	ad.show()
+	return true
 
 func privacy() -> void:
 	# All audiences use the restrictive child-directed configuration. There is

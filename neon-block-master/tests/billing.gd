@@ -59,6 +59,12 @@ func run() -> void:
 	var inventory = store.data.boosts.duplicate(true)
 	event({"type":"cancelled"})
 	check(not billing.busy and store.data.boosts==inventory,"cancelled payment delivers nothing")
+	billing.busy=true
+	event({"type":"error","code":"disconnected"})
+	check(not billing.busy and billing.state=="disconnected" and store.data.boosts==inventory,"interrupted Play connection grants nothing and releases checkout UI")
+	event({"type":"connected"})
+	check(not billing.ownership_known,"reconnection waits for authoritative ownership before Android automatic ads")
+	check(billing.available(billing.PACK),"reconnection restores an available catalog without duplicate delivery")
 	event({"type":"pending"})
 	check(billing.pending and store.data.boosts==inventory and native.finished.is_empty(),"pending payment neither grants nor consumes")
 	var receipt := "a".repeat(64)
@@ -92,9 +98,11 @@ func run() -> void:
 	var ad_probe = AdProbe.new()
 	var previous_adapter = ads.adapter
 	ads.adapter = ad_probe
-	ads.completed_games = 2
-	ads.between_games()
-	check(ad_probe.shown==0 and ads.reward_available(),"Neon Plus stops automatic ads while leaving rewarded ads voluntary")
+	store.data.monetization.active_seconds=300
+	store.data.monetization.completed=3
+	var forwarded:Dictionary={"value":false}
+	ads.transition(func():forwarded.value=true,{"boundary":"campaign_win_next","source_level":4,"next_level":5})
+	check(ad_probe.shown==0 and forwarded.value and ads.reward_available(),"Neon Plus stops automatic ads while leaving rewarded ads voluntary")
 	ads.adapter = previous_adapter
 	ad_probe.free()
 	event({"type":"error","code":"restore_failed"})
@@ -102,6 +110,7 @@ func run() -> void:
 	billing.restore()
 	check(native.restores==1,"restore explicitly queries Play ownership")
 	event({"type":"ownership","plus":false,"pending":false})
+	check(billing.ownership_known,"successful Play ownership query resolves premium gating")
 	check(not store.data.neon_plus and not store.data.ad_free and store.data.theme=="neon" and store.data.effect=="spark","authoritative missing/refunded ownership removes permanent entitlement safely")
 	event({"type":"verified","id":billing.PLUS,"receipt":"e".repeat(64)})
 	check(store.data.neon_plus,"same owned purchase restores on a later successful query")

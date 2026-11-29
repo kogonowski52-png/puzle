@@ -1,0 +1,187 @@
+{
+  "version_name": "2.0.2",
+  "version_code": 15,
+  "branch": "monetization-2.0.2",
+  "base_commit": "5ddb383fbb4d83d6d3c7d0492cb53f66f5327c3d",
+  "source_checks": {
+    "core": 2797,
+    "billing": 114,
+    "interaction": 166,
+    "v2": 1183,
+    "campaign": 121,
+    "continuation_callbacks": 22,
+    "hammer_restart": 63,
+    "monetization": 58,
+    "failures": 0,
+    "python": 22
+  },
+  "compiled_aab_checks": {
+    "core": 2797,
+    "billing": 114,
+    "interaction": 166,
+    "v2": 1183,
+    "campaign": 121,
+    "continuation_callbacks": 22,
+    "hammer_restart": 63,
+    "monetization": 58,
+    "failures": 0
+  },
+  "real_renderer": "Godot 4.6.3 / Linux / OpenGL Mesa / Xvfb",
+  "gui_checks_passed": 9,
+  "frequency_policy": {
+    "file": "scripts/ad_policy.gd",
+    "completed_runs": 3,
+    "active_seconds": 300,
+    "automatic_per_session": 2,
+    "automatic_per_local_day": 4,
+    "free_campaign_levels": [
+      1,
+      2,
+      3
+    ],
+    "rewarded_cooldown_seconds": 60
+  },
+  "shared_time_and_completion_modes": [
+    "campaign",
+    "classic",
+    "time",
+    "daily"
+  ],
+  "automatic_opportunity": "Campaign victory result -> explicit Next tap only; free retries never trigger automatic ads",
+  "late_ad_never_shown_on_new_board_verified": true,
+  "pause_background_shop_and_ad_time_excluded": true,
+  "actual_controlled_sdk_four_daily_automatic_sequence_across_sessions_verified": true,
+  "daily_budget_and_uncertain_reservations_persisted": true,
+  "neon_plus_and_unknown_android_ownership_block_automatic_ads": true,
+  "every_rewarded_presentation_resets_automatic_gates_even_without_earned": true,
+  "daily_base_offline": 80,
+  "daily_optional_earned_bonus": 80,
+  "daily_receipt_duplicate_restart_and_midnight_verified": true,
+  "owned_hammer_failure_recovery_atomic_and_playable": true,
+  "existing_products": [
+    "neon_plus",
+    "rescue_pack_10_20"
+  ],
+  "prices_from_play_catalog_only": true,
+  "parent_gate_restore_cancel_pending_disconnection_verified_in_code": true,
+  "metrics_scope": "Local device save only, since this update; no game-wide analytics/backend or automatic upload",
+  "separate_local_sdk_show_metrics": [
+    "automatic",
+    "rescue",
+    "hammer_restart",
+    "daily_double",
+    "pack",
+    "other"
+  ],
+  "automatic_followup_metrics": [
+    "first_moves",
+    "left_without_move",
+    "unresolved"
+  ],
+  "admob_global_context_split_for_shared_rewarded_unit": false,
+  "global_provider_account_data_read": false,
+  "game_wide_placement_retention_collection_implemented": false,
+  "global_reports_available_to_owner": {
+    "admob": "Application/ad-unit requests, impressions and revenue when serving; existing rewarded unit combines contexts",
+    "play_console": "Actual product sales/orders; no live transaction performed here"
+  },
+  "controlled_sdk_and_clock_screenshots_watermarked": true,
+  "android_device_or_google_services_emulator_available": false,
+  "android_execution_verified": false,
+  "google_test_ad_display_verified": false,
+  "real_play_transaction_verified": false,
+  "production_ad_serving_verified": false,
+  "published_to_google_play_production": false,
+  "owner_private_key_or_password_included": false,
+  "aab": {
+    "artifact": "neon-block-master-production-candidate-unsigned.aab",
+    "sha256": "b2851e3d28e6c1198ecf7329712b1bb8c8cd1ecd8bb5355a29e0261b4893c0d2",
+    "bytes": 34016534,
+    "package": "com.neonblockmaster.puzzle",
+    "version_code": "15",
+    "version_name": "2.0.2",
+    "mode": "production",
+    "admob": {
+      "app_id": "ca-app-pub-5988667220268461~2690935374",
+      "rewarded_id": "ca-app-pub-5988667220268461/2523414410",
+      "interstitial_id": "ca-app-pub-5988667220268461/3644924391"
+    },
+    "signed": false,
+    "debuggable": false,
+    "elf_alignment": {
+      "base/lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "base/lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "artifact_checks_passed": true,
+    "campaign_levels": 10,
+    "billing_library": "8.0.0",
+    "billing_configured": true,
+    "billing_products": {
+      "neon_plus": "neon_plus",
+      "rescue_pack": "rescue_pack_10_20"
+    },
+    "live_payments_verified": false,
+    "play_approval_verified": false,
+    "device_ad_serving_verified": false,
+    "expected_upload_certificate_sha256": "813efb0ae5ebf0cba2c270a7492d623a94053b46417bc00053c541c567fee467",
+    "intended_track": "internal_testing",
+    "ready_for_public_release": false
+  },
+  "test_apk": {
+    "artifact": "neon-block-master-2.0.2-monetization-test.apk",
+    "sha256": "c854f3e600f15695799fb6506b233ce8588dd98730d0211cf7c0ef65c0d2978a",
+    "bytes": 89765893,
+    "package": "com.neonblockmaster.puzzle.preview",
+    "version_name": "2.0.2",
+    "version_code": 15,
+    "official_google_test_units": true,
+    "purchases_disabled": true,
+    "separate_save_and_package_from_play": true,
+    "signature_v2_v3_verified": true,
+    "certificate_sha256": "2911ae6515a1cdd450467ec71f016313353a461bc50fa96f7cdd04a904646f7f",
+    "native_module_definitions_verified": true,
+    "native_zip_offsets_16kb": {
+      "lib/arm64-v8a/libc++_shared.so": 9666560,
+      "lib/arm64-v8a/libgodot_android.so": 11042816
+    },
+    "elf_load_alignment": {
+      "lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "game_scripts_identical_to_production_aab": [
+      "assets/scripts/ad_policy.gdc",
+      "assets/scripts/admob_adapter.gdc",
+      "assets/scripts/ads.gdc",
+      "assets/scripts/app_config.gdc",
+      "assets/scripts/backdrop.gdc",
+      "assets/scripts/billing.gdc",
+      "assets/scripts/board.gdc",
+      "assets/scripts/board_view.gdc",
+      "assets/scripts/campaign.gdc",
+      "assets/scripts/cosmetic_preview.gdc",
+      "assets/scripts/main.gdc",
+      "assets/scripts/parent_gate.gdc",
+      "assets/scripts/sound.gdc",
+      "assets/scripts/store.gdc",
+      "assets/scripts/theme_preview.gdc"
+    ],
+    "physical_android_execution_verified": false,
+    "test_ad_display_verified": false
+  }
+}

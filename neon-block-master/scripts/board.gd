@@ -17,6 +17,7 @@ var score := 0
 var combo := 0
 var moves := 0
 var lines := 0
+var run_id := ""
 var mode := "classic"
 var remaining := 180.0
 var day := ""
@@ -170,7 +171,7 @@ func hammer(at: Vector2i) -> Array:
 func snapshot() -> Dictionary:
 	return {"cells":cells.duplicate(),"hand":hand.duplicate(true),"score":score,"combo":combo,
 		"moves":moves,"lines":lines,"mode":mode,"remaining":remaining,"day":day,"target":target,
-		"ended":ended,"revived":revived,"rng_state":str(rng.state),"rng_seed":str(rng.seed),"campaign":campaign.duplicate(true)}
+		"ended":ended,"revived":revived,"run_id":run_id,"rng_state":str(rng.state),"rng_seed":str(rng.seed),"campaign":campaign.duplicate(true)}
 
 static func restore(data: Dictionary) -> PuzzleBoard:
 	if not data.get("cells") is Array or data.cells.size() != 64: return null
@@ -200,7 +201,9 @@ static func restore(data: Dictionary) -> PuzzleBoard:
 	if not data.get("rng_seed","") is String or not data.get("rng_state","") is String: return null
 	if not data.rng_seed.is_valid_int() or not data.rng_state.is_valid_int(): return null
 	if not data.get("ended") is bool or not data.get("revived") is bool: return null
+	if not data.get("run_id","") is String: return null
 	var b := PuzzleBoard.new()
+	b.run_id=data.get("run_id","")
 	b.cells = data.cells.duplicate()
 	b.hand = data.hand.duplicate(true)
 	# JSON numbers are floats. Restore the same canonical integer grid/figures.

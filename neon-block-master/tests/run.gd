@@ -557,6 +557,7 @@ func run() -> void:
 	main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	check(main.screen=="pause","background pauses and saves")
 	main.game_screen()
+	main._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	main.model.remaining=.1
 	main._process(.2)
 	check(main.screen=="result" and main.model.ended,"timer expiry displays real result screen")

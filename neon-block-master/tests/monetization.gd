@@ -145,7 +145,7 @@ func run() -> void:
 	store.reset_fullscreen_gate();store.record_completed_run("continued-run")
 	check(store.data.monetization.completed==0,"the same completed run cannot be recounted after a fullscreen reset")
 	# Daily base is offline, optional +80 is a separate once-per-date durable receipt.
-	store.data=store.defaults();drop_reward();native_reward.mode="offline";adapter.load_rewarded();await frames()
+	main.model=null;store.data=store.defaults();drop_reward();native_reward.mode="offline";adapter.load_rewarded();await frames()
 	main.new_game("daily");main.model.target=10;main.model.hand=[{"shape":[[0,0]],"color":1},{},{}];main.apply_move(0,Vector2i.ZERO)
 	var day:String=main.model.day
 	check(store.data.daily.get(day,false) and store.data.coins==90 and store.daily_double_offer(day).amount==80,"offline first Daily pays 80 base plus 10 record without an ad")
@@ -180,7 +180,7 @@ func run() -> void:
 	ads.transition(func():destination.called+=1,context());await frames()
 	check(destination.called==1 and not ads.fullscreen and native_auto.shows==2,"Neon Plus proceeds without any automatic SDK show")
 	# Exercise confirmed SDK shows: 4/session, 8/day across process restarts.
-	main.menu();store.data=store.defaults();ads.session_automatic=0
+	main.menu();main.model=null;store.data=store.defaults();ads.session_automatic=0
 	for session in 2:
 		ads.session_automatic=0
 		for slot in 4:

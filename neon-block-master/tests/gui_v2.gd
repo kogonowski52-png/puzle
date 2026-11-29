@@ -52,7 +52,7 @@ func run() -> void:
 	check(main.screen=="game" and main.model.snapshot()==before,"drop on booster bar cancels gesture without opening shop")
 	await create_timer(.3).timeout
 	await click(Vector2(580,1182))
-	check(main.screen=="boosters","independent next tap still opens the correct boosters screen")
+	check(main.screen=="tactical","independent next tap still opens the correct boosters screen")
 	main.queue_free()
 	root.get_node("Sound").shutdown()
 	await create_timer(.15).timeout

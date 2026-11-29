@@ -65,17 +65,20 @@ func run() -> void:
 	var probe := AdProbe.new()
 	ads.adapter = probe
 	ads.last_reward = -10000
-	main.boosters(false)
-	var buttons: Array = [main.rescue_ad_button]
+	main.model.hand=[{"shape":[[0,0],[0,1],[1,1]],"color":1},{},{}]
+	root.get_node("Store").data.tactical.rotate=0
+	main.checkpoint()
+	main.open_tactical("rotate")
+	var buttons: Array = [main.booster_offer]
 	check(buttons.size()==1 and not buttons[0].text.contains("Obejrzyj"),"unavailable ads are offered as retry, not watch-and-claim")
 	probe.reward_loading = true
-	main.boosters(false)
-	buttons = [main.rescue_ad_button]
+	main.open_tactical("rotate")
+	buttons = [main.booster_offer]
 	check(buttons.size()==1 and buttons[0].disabled,"a loading ad cannot be tapped as an available reward")
 	probe.reward_loading = false
 	probe.rewarded = RefCounted.new()
-	main.boosters(false)
-	buttons = [main.rescue_ad_button]
+	main.open_tactical("rotate")
+	buttons = [main.booster_offer]
 	check(buttons.size()==1 and not buttons[0].disabled and buttons[0].text.contains("Obejrzyj"),"watch-and-claim is offered only after an ad is really ready")
 	ads.adapter = previous_adapter
 	ads.last_reward = previous_reward

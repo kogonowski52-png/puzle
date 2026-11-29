@@ -1,0 +1,12 @@
+{
+  "product_id": "tactical_pack_5_3",
+  "type": "INAPP",
+  "consumable": true,
+  "buy_option_id": "standard",
+  "name": "Pakiet taktyczny",
+  "description": "5 obrotów i 3 cofnięcia ruchu do Neon Block Master. Obracaj wybrane figury o 90° i cofaj ostatnie ułożenie przed rozliczeniem wyniku. Przedmioty trafiają do plecaka i są zużywane po wybraniu przez gracza.",
+  "suggested_price_pln": "4.99",
+  "displayed_price_source": "Google Play Billing only",
+  "requires_manual_play_console_activation": true,
+  "icon": "tactical-pack-icon-512.png"
+}

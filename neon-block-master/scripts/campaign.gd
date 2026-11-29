@@ -106,6 +106,7 @@ static func rescue_plan(board) -> Dictionary:
 static func apply_rescue(board) -> bool:
 	var c: Dictionary = board.campaign
 	if not c.failed or c.rescue_used or c.plan.is_empty(): return false
+	board.undo_state={}
 	var plan: Dictionary = c.plan
 	for point in plan.clear: board.cells[int(point[1])*8+int(point[0])] = 0
 	if not board.can_place(plan.shape,Vector2i(int(plan.at[0]),int(plan.at[1]))): return false

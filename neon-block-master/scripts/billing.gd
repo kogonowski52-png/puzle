@@ -4,6 +4,8 @@ signal changed
 signal message(code: String)
 const PLUS := "neon_plus"
 const PACK := "rescue_pack_10_20"
+const TACTICAL := "tactical_pack_5_3"
+var active_product := ""
 var native: Object
 var products: Dictionary = {}
 var state := "starting"
@@ -39,10 +41,12 @@ func available(id: String) -> bool:
 	return native!=null and state=="ready" and not busy and products.has(id) and not price(id).is_empty()
 
 func purchase(id: String, gate: RefCounted, answer: String) -> bool:
-	if not available(id) or not id in [PLUS,PACK]: return false
+	if not available(id) or not id in [PLUS,PACK,TACTICAL]: return false
 	if gate==null or not gate.accept(answer): return false
 	if id==PLUS and Store.data.neon_plus: return false
 	busy = true
+	active_product=id
+	Store.purchase_metric(id,"checkout");Store.save()
 	changed.emit()
 	native.buy(id)
 	return true
@@ -64,7 +68,7 @@ func _native_event(payload: String) -> void:
 		"catalog":
 			products.clear()
 			for product in event.get("products",[]):
-				if product is Dictionary and product.get("id","") in [PLUS,PACK] and product.get("price","") is String:
+				if product is Dictionary and product.get("id","") in [PLUS,PACK,TACTICAL] and product.get("price","") is String:
 					products[product.id] = product
 		"verified":
 			var id: String = str(event.get("id",""))
@@ -94,6 +98,8 @@ func _native_event(payload: String) -> void:
 			pending = true
 			message.emit("pending")
 		"cancelled":
+			if not active_product.is_empty(): Store.purchase_metric(active_product,"cancelled");Store.save()
+			active_product=""
 			busy = false
 			message.emit("cancelled")
 		"error":

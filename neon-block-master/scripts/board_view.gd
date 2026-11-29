@@ -9,6 +9,7 @@ const TRAY_HEIGHT := 170.0
 var model: PuzzleBoard
 var active := false
 var show_tray := true
+var rotate_slots: Array=[]
 var drag := -1
 var pointer := Vector2.ZERO
 var anchor := Vector2i.ZERO
@@ -168,8 +169,8 @@ func _draw() -> void:
 	for i in (3 if show_tray else 0):
 		var slot := StyleBoxFlat.new()
 		slot.bg_color = Color("102039")
-		slot.border_color = Color("233d59")
-		slot.set_border_width_all(1)
+		slot.border_color = Color("63e8e0") if i in rotate_slots else Color("233d59")
+		slot.set_border_width_all(3 if i in rotate_slots else 1)
 		slot.set_corner_radius_all(24)
 		draw_style_box(slot,tray_rect(i))
 		if i >= model.hand.size() or model.hand[i].is_empty() or drag == i: continue

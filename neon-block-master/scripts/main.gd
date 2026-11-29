@@ -1,4 +1,5 @@
 extends Control
+const BoosterRules=preload("res://scripts/booster_rules.gd")
 const Board = preload("res://scripts/board.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const View = preload("res://scripts/board_view.gd")
@@ -48,6 +49,11 @@ var daily_double_button: Button
 var failure_hammer_mode := false
 var failure_hammer_from_stock := false
 var tester_report_label: Label
+var rotate_selecting := false
+var booster_focus := "rotate"
+var booster_offer: Button
+var booster_status: Label
+var premium_seen: Array=[]
 
 func t(pl: String, en: String) -> String:
 	return pl if Store.data.settings.language == "pl" else en
@@ -81,6 +87,8 @@ func _ready() -> void:
 	Billing.changed.connect(_billing_changed)
 	Billing.message.connect(_billing_message)
 	Ads.fullscreen_changed.connect(func(active):
+		Sound.set_ad_active(active)
+		if not active and screen=="tactical": tactical_panel(booster_focus)
 		if not active: campaign_ad_attempt = ""
 		if active and screen == "game": pause_game()
 		elif screen == "result": result_screen())
@@ -277,6 +285,8 @@ func run_key() -> String:
 	return "campaign:"+str(model.campaign.attempt) if model.mode=="campaign" else str(model.run_id)
 
 func game_screen() -> void:
+	rotate_selecting=false
+	view.rotate_slots=[]
 	resume_transition_on_focus=false
 	change("game")
 	if view.model!=model: view.reset_effects()
@@ -313,11 +323,14 @@ func game_screen() -> void:
 	elif model.mode!="daily":
 		hammer_button = boost_button(preload("res://assets/ui/hammer.svg"),int(Store.data.boosts.hammer),Rect2(42,1150,190,64),select_hammer,Store.data.boosts.hammer<1,t("Młotek 3×3","3×3 Hammer"))
 		boost_button(preload("res://assets/ui/shuffle.svg"),int(Store.data.boosts.shuffle),Rect2(265,1150,190,64),use_shuffle,Store.data.boosts.shuffle<1,t("Zmiana figur","Shuffle pieces"))
-		button(ui,t("+ Pakiet","+ Pack"),Rect2(488,1150,190,64),func(): boosters(true),true).add_theme_font_size_override("font_size",19)
+		button(ui,t("Boostery","Boosters"),Rect2(488,1150,190,64),func(): open_tactical(),true).add_theme_font_size_override("font_size",19)
 		label(ui,t("Młotek","Hammer"),14,Vector2(42,1220),Vector2(190,28),MUTED)
 		label(ui,t("Zmiana","Shuffle"),14,Vector2(265,1220),Vector2(190,28),MUTED)
 	else:
 		label(ui,t("Daily • te same zasady dla wszystkich","Daily • the same rules for everyone"),16,Vector2(36,1160),Vector2(648,48),MUTED)
+	if model.mode!="daily":
+		game_instruction.size.x=365;notice.size.x=365
+		button(ui,t("Boostery · %d","Boosters · %d") % total_boosters(),Rect2(420,858,258,52),func(): open_tactical(),true).add_theme_font_size_override("font_size",17)
 	update_hud()
 
 func boost_button(texture: Texture2D, count: int, rect: Rect2, action: Callable, disabled: bool, hint: String) -> Button:
@@ -385,6 +398,15 @@ func _input(event: InputEvent) -> void:
 			return
 		pos = stage.get_global_transform().affine_inverse()*event.position
 	else: return
+	if rotate_selecting:
+		if pressed:
+			for slot in 3:
+				if view.tray_rect(slot).has_point(pos):
+					if event is InputEventScreenTouch: suppress_mouse_until=Time.get_ticks_msec()+350
+					if model.can_rotate(slot): rotation_preview(slot)
+					else: toast(t("Ta figura się nie zmieni. Nie zużyto obrotu.","This shape would not change. No rotation spent."))
+		get_viewport().set_input_as_handled()
+		return
 	if hammer_aim:
 		var cell := Vector2i(((pos-View.ORIGIN)/View.CELL).floor())
 		var inside := cell.x>=0 and cell.x<8 and cell.y>=0 and cell.y<8
@@ -484,6 +506,7 @@ func _process(delta: float) -> void:
 		if screen=="boosters" and is_instance_valid(rescue_ad_button): update_rescue_ad_button()
 		if screen=="campaign_rescue": update_campaign_reward_button()
 		if screen in ["result","daily"]: update_daily_double_button()
+		if screen=="tactical": update_tactical_offer()
 		if screen=="tester" and is_instance_valid(tester_report_label): tester_report_label.text = Store.tester_details()+"\n\n"+Ads.details_text()
 	if toast_time > 0:
 		toast_time -= delta
@@ -655,34 +678,42 @@ func shop_tabs(selected: String) -> void:
 		button(ui,tabs[i][1],Rect2(44+i*216,145,200,48),tabs[i][2],selected==tabs[i][0]).add_theme_font_size_override("font_size",18)
 
 func premium_shop() -> void:
+	if screen!="premium": premium_seen=[]
 	change("premium")
-	notice.position = Vector2(44,1210)
-	notice.size = Vector2(632,55)
-	header(t("Sklep • Premium","Shop • Premium"))
+	notice.position=Vector2(44,1166);notice.size=Vector2(632,22)
+	header(t("Sklep · 3 produkty","Shop · 3 products"))
 	shop_tabs("premium")
-	panel(ui,Rect2(44,218,632,510))
-	label(ui,"NEON PLUS",32,Vector2(70,235),Vector2(580,50),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
-	label(ui,t("Jednorazowy zakup • na stałe","One-time purchase • permanent"),18,Vector2(70,289),Vector2(580,36),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
-	var preview = preload("res://scripts/cosmetic_preview.gd").new()
-	preview.position = Vector2(70,337)
-	preview.size = Vector2(580,88)
-	ui.add_child(preview)
-	label(ui,"CYBER GALAXY  +  NOVA ✦",21,Vector2(70,440),Vector2(580,40),PURPLE,true)
-	label(ui,t("Wyłącza reklamy automatyczne. Odblokowuje motyw Galaxy i efekt Nova. Reklamy z nagrodą pozostają dobrowolne.","Removes automatic ads. Unlocks the Galaxy theme and Nova effect. Rewarded ads remain optional."),20,Vector2(70,492),Vector2(580,104),WHITE,false,HORIZONTAL_ALIGNMENT_LEFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var plus_text := t("Wybierz Galaxy + Nova ✓","Select Galaxy + Nova ✓") if Store.data.neon_plus else purchase_caption(Billing.PLUS)
-	button(ui,plus_text,Rect2(64,625,592,76),func():
-		if Store.data.neon_plus:
-			if Store.purchase("cyber_galaxy",-1) and Store.purchase("nova",-1,true):
-				toast(t("Galaxy i Nova aktywne.","Galaxy and Nova selected."))
-		else: parent_purchase(Billing.PLUS),true,not Store.data.neon_plus and not Billing.available(Billing.PLUS)).add_theme_font_size_override("font_size",21)
-	panel(ui,Rect2(44,750,632,225))
-	label(ui,t("DUŻY PAKIET RATUNKOWY","LARGE RESCUE PACK"),23,Vector2(64,768),Vector2(592,44),WHITE,true)
-	label(ui,t("10 Młotków + 20 Zmian","10 Hammers + 20 Shuffles"),24,Vector2(64,818),Vector2(592,44),CYAN,true)
-	button(ui,purchase_caption(Billing.PACK),Rect2(64,883,592,66),func(): parent_purchase(Billing.PACK),true,not Billing.available(Billing.PACK)).add_theme_font_size_override("font_size",21)
-	premium_status = label(ui,billing_status(),16,Vector2(44,990),Vector2(632,58),MUTED)
-	premium_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button(ui,t("Przywróć zakup Neon Plus","Restore Neon Plus purchase"),Rect2(44,1060,632,60),func(): Billing.restore()).add_theme_font_size_override("font_size",19)
-	label(ui,t("Zakupy przez Google Play • dostęp dla rodzica\nZużytych pomocników nie można przywrócić po usunięciu danych gry.","Google Play purchases • parent access\nConsumed boosters cannot be restored after deleting game data."),16,Vector2(44,1140),Vector2(632,65),MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var scroll:=ScrollContainer.new();scroll.position=Vector2(36,214);scroll.size=Vector2(648,900);ui.add_child(scroll)
+	var content:=Control.new();content.custom_minimum_size=Vector2(630,1530);content.mouse_filter=Control.MOUSE_FILTER_IGNORE;scroll.add_child(content)
+	panel(content,Rect2(0,0,630,524))
+	label(content,"NEON PLUS",29,Vector2(20,14),Vector2(590,48),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
+	var board_preview=preload("res://scripts/theme_preview.gd").new();board_preview.theme_id="cyber_galaxy";board_preview.position=Vector2(20,74);board_preview.size=Vector2(590,120);content.add_child(board_preview)
+	var effect=preload("res://scripts/cosmetic_preview.gd").new();effect.position=Vector2(20,202);effect.size=Vector2(590,65);content.add_child(effect)
+	label(content,t("Galaxy + Nova · jednorazowo, na stałe","Galaxy + Nova · one time, permanent"),20,Vector2(20,272),Vector2(590,43),PURPLE,true)
+	label(content,t("Wyłącza wszystkie reklamy automatyczne. Reklamy z nagrodą pozostają dobrowolne.","Removes all automatic ads. Rewarded ads stay optional."),19,Vector2(20,325),Vector2(590,72),WHITE).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	button(content,t("Aktywuj Galaxy + Nova ✓","Activate Galaxy + Nova ✓") if Store.data.neon_plus else purchase_caption(Billing.PLUS),Rect2(20,408,590,70),func():
+		if Store.data.neon_plus: Store.purchase("cyber_galaxy",-1);Store.purchase("nova",-1,true)
+		else: parent_purchase(Billing.PLUS),true,not Store.data.neon_plus and not Billing.available(Billing.PLUS)).add_theme_font_size_override("font_size",20)
+	panel(content,Rect2(0,544,630,286))
+	label(content,t("PAKIET RATUNKOWY","RESCUE PACK"),26,Vector2(20,561),Vector2(590,48),WHITE,true)
+	label(content,t("10 młotków + 20 zmian","10 hammers + 20 shuffles"),24,Vector2(20,622),Vector2(590,52),CYAN,true)
+	label(content,t("Przedmioty zużywalne · dotychczasowy pakiet","Consumable items · existing pack"),17,Vector2(20,680),Vector2(590,44),MUTED)
+	button(content,purchase_caption(Billing.PACK),Rect2(20,742,590,66),func(): parent_purchase(Billing.PACK),true,not Billing.available(Billing.PACK)).add_theme_font_size_override("font_size",20)
+	panel(content,Rect2(0,850,630,650))
+	var icon:=TextureRect.new();icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.texture=preload("res://assets/ui/tactical.svg");icon.position=Vector2(22,872);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.size=Vector2(60,60);content.add_child(icon)
+	label(content,t("PAKIET TAKTYCZNY","TACTICAL PACK"),26,Vector2(90,873),Vector2(510,52),WHITE,true)
+	label(content,t("5 obrotów + 3 cofnięcia","5 rotations + 3 undos"),25,Vector2(20,940),Vector2(590,52),CYAN,true)
+	for i in 2:
+		var preview=preload("res://scripts/booster_preview.gd").new();preview.kind="rotate" if i==0 else "undo";preview.position=Vector2(20,1000+i*130);preview.size=Vector2(590,100);content.add_child(preview)
+		label(content,t("Obrót 90° · najpierw podgląd","Rotate 90° · preview first") if i==0 else t("Cofnięcie · plansza i wynik wracają","Undo · restore board and score"),17,Vector2(20,1094+i*130),Vector2(590,34),MUTED)
+	if Billing.available(Billing.TACTICAL): button(content,purchase_caption(Billing.TACTICAL),Rect2(20,1300,590,70),func(): parent_purchase(Billing.TACTICAL),true).add_theme_font_size_override("font_size",20)
+	else: label(content,t("Oferta Google Play jeszcze niedostępna","Google Play offer is not available yet"),19,Vector2(20,1300),Vector2(590,80),MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label(content,t("Pakiet zużywalny · można kupić ponownie","Consumable pack · repeat purchases available"),17,Vector2(20,1410),Vector2(590,50),MUTED)
+	premium_status=label(ui,billing_status(),16,Vector2(44,1116),Vector2(632,48),MUTED);premium_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	button(ui,t("Przywróć zakup Neon Plus","Restore Neon Plus purchase"),Rect2(44,1194,632,54),func(): Billing.restore()).add_theme_font_size_override("font_size",18)
+	for id in [Billing.PLUS,Billing.PACK,Billing.TACTICAL]:
+		if Billing.available(id) and not id in premium_seen: premium_seen.append(id);Store.purchase_metric(id,"views")
+	Store.save()
 
 func purchase_caption(product: String) -> String:
 	if Billing.busy: return t("Trwa obsługa zakupu…","Processing purchase…")
@@ -699,6 +730,7 @@ func billing_status() -> String:
 
 func parent_purchase(product: String) -> void:
 	if not Billing.available(product): return
+	Store.purchase_metric(product,"opened");Store.save()
 	change("parent_gate")
 	header(t("Dostęp dla rodzica","Parent access"))
 	label(ui,t("Ten ekran jest dla rodzica lub opiekuna.","This screen is for a parent or guardian."),24,Vector2(60,248),Vector2(600,90),WHITE,true).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -725,6 +757,7 @@ func parent_purchase(product: String) -> void:
 
 func _billing_changed() -> void:
 	if screen=="premium": premium_shop()
+	elif screen=="tactical": tactical_panel(booster_focus)
 
 func _billing_message(code: String) -> void:
 	var texts := {
@@ -806,11 +839,19 @@ func _ads_changed() -> void:
 	elif screen == "boosters": boosters(boost_return_game)
 	elif screen == "campaign_rescue": update_campaign_reward_button()
 	elif screen=="daily": update_daily_double_button()
+	elif screen=="tactical" and not Ads.fullscreen: tactical_panel(booster_focus)
 
 func back() -> void:
 	if Ads.fullscreen or transition_pending: return
 	if screen in ["campaign_rescue","campaign_result"]:
+		if screen=="campaign_result" and not commit_campaign_result(): return
 		menu()
+		return
+	if screen in ["tactical","rotate_preview"]:
+		return_booster_board()
+		return
+	if rotate_selecting:
+		game_screen()
 		return
 	if hammer_aim:
 		select_hammer()
@@ -962,7 +1003,7 @@ func ad_status() -> void:
 
 func hammer_count() -> int:
 	if failure_hammer_mode: return int(Store.data.boosts.hammer) if failure_hammer_from_stock else int(model.campaign.get("bonus_hammer",0))
-	return int(model.campaign.get("bonus_hammer",0)) if model.mode=="campaign" else int(Store.data.boosts.hammer)
+	return int(model.campaign.get("bonus_hammer",0)) if model.mode=="campaign" and int(model.campaign.get("bonus_hammer",0))>0 else int(Store.data.boosts.hammer)
 
 func select_hammer() -> void:
 	if screen!="game" or model.mode=="daily" or hammer_count()<1: return
@@ -986,13 +1027,14 @@ func select_hammer() -> void:
 	toast_time = 0
 
 func use_hammer(cell: Vector2i) -> void:
+	if not hammer_aim: return
 	if screen!="game" or model.mode=="daily" or hammer_count()<1: return
 	if model.mode=="campaign":
 		checkpoint()
 		if not Store.save_ok:
 			toast(t("Nie zapisano gry. Młotek nie został zużyty.","Game not saved. Hammer was not spent."))
 			return
-		var cleared: Array = Store.recover_campaign_hammer(model.campaign.attempt,cell,failure_hammer_from_stock) if failure_hammer_mode else Store.use_campaign_hammer(model.campaign.attempt,cell)
+		var cleared: Array = Store.recover_campaign_hammer(model.campaign.attempt,cell,failure_hammer_from_stock) if failure_hammer_mode else (Store.use_campaign_hammer(model.campaign.attempt,cell) if int(model.campaign.get("bonus_hammer",0))>0 else Store.use_owned_campaign_hammer(model.campaign.attempt,cell))
 		if cleared.is_empty():
 			toast(t("Wybierz zajęty obszar. Młotek nie został zużyty.","Choose an occupied area. Hammer was not spent.") if Store.save_ok else t("Nie zapisano użycia młotka. Spróbuj ponownie.","Hammer use was not saved. Please retry."))
 			return
@@ -1037,54 +1079,29 @@ func use_shuffle() -> void:
 	toast(t("Nowy zestaw klocków. Plansza zostaje!","Fresh blocks. Your board stays!"))
 
 func boosters(in_game := false) -> void:
-	if in_game and model!=null: checkpoint()
-	boost_return_game = in_game
+	if in_game and model!=null: open_tactical();return
+	boost_return_game=false
 	change("boosters")
-	notice.position = Vector2(36,196)
-	notice.size = Vector2(648,28)
-	button(ui,"‹",Rect2(36,38,64,64),func():
-		if boost_return_game: game_screen()
-		else: menu())
-	label(ui,t("Pomocnicy","Boosters"),31,Vector2(120,38),Vector2(480,64),WHITE,true)
-	if in_game: label(ui,"◈ "+str(int(Store.data.coins))+" NEON COINS",17,Vector2(36,136),Vector2(648,38),CYAN)
-	else: shop_tabs("boosters")
-	var names := [t("Młotek 3×3","3×3 Hammer"),t("Zmiana figur","Shuffle pieces")]
-	var descriptions := [t("Usuń do 9 pól. Wybierz miejsce na planszy.","Clear up to 9 cells. Choose the area."),t("Nowe 3 figury. Plansza i wynik zostają.","3 new pieces. Keep your board and score.")]
-	var textures := [preload("res://assets/ui/hammer.svg"),preload("res://assets/ui/shuffle.svg")]
-	for i in 2:
-		var x := 36+i*336
-		panel(ui,Rect2(x,238,312,234))
-		var icon := TextureRect.new()
-		icon.texture = textures[i]
-		icon.position = Vector2(x+24,258)
-		icon.size = Vector2(58,58)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.size = Vector2(58,58)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ui.add_child(icon)
-		label(ui,"×"+str(int(Store.data.boosts["hammer" if i==0 else "shuffle"])),38,Vector2(x+116,258),Vector2(170,58),WHITE,true,HORIZONTAL_ALIGNMENT_RIGHT)
-		label(ui,names[i],23,Vector2(x+22,334),Vector2(270,38),CYAN if i==0 else PURPLE,true,HORIZONTAL_ALIGNMENT_LEFT)
-		var description := label(ui,descriptions[i],17,Vector2(x+22,382),Vector2(270,70),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
-		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	panel(ui,Rect2(36,506,648,282))
-	label(ui,t("Pakiet ratunkowy","Rescue pack"),26,Vector2(56,526),Vector2(608,46),WHITE,true)
-	label(ui,t("1 Młotek + 2 Zmiany","1 Hammer + 2 Shuffles"),26,Vector2(56,584),Vector2(608,48),CYAN,true)
-	label(ui,t("Jedna ukończona reklama • nagroda do plecaka","One completed ad • reward added to inventory"),16,Vector2(56,644),Vector2(608,32),MUTED)
-	rescue_ad_button = button(ui,"",Rect2(56,696,608,68),reward_rescue_pack,true)
-	rescue_ad_button.add_theme_font_size_override("font_size",20)
-	update_rescue_ad_button()
-	ad_state_label = label(ui,Ads.status_text(),17,Vector2(36,806),Vector2(648,82),MUTED)
-	ad_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button(ui,t("Ten sam pakiet • 90 monet","The same pack • 90 coins"),Rect2(36,914,648,70),func():
-		if Store.buy_rescue_pack():
-			boosters(boost_return_game)
-			toast(t("+1 Młotek i +2 Zmiany","+1 Hammer and +2 Shuffles"))
-		else: toast(t("Potrzebujesz 90 monet lub miejsca w plecaku.","You need 90 coins and inventory space.")),false,Store.data.coins<90 or not Store.can_add_rescue_pack())
-	label(ui,t("Młotki: także w kampanii • Zmiany: Classic i Time Attack","Hammers: also campaign • Shuffles: Classic and Time Attack"),16,Vector2(36,1006),Vector2(648,40),MUTED)
-	button(ui,t("Wróć do gry","Back to game") if in_game else t("Zagraj","Play"),Rect2(36,1080,648,72),func():
-		if boost_return_game: game_screen()
-		else: modes())
-	button(ui,t("Status reklam • kopiuj szczegóły","Ad status • copy details"),Rect2(36,1180,648,52),ad_status).add_theme_font_size_override("font_size",17)
+	notice.position=Vector2(36,198);notice.size=Vector2(648,26)
+	header(t("Pomocnicy · plecak","Boosters · inventory"))
+	shop_tabs("boosters")
+	for i in BoosterRules.TYPES.size():
+		var kind: String=BoosterRules.TYPES[i];var x:=36+(i%2)*336;var y:=230+(i/2)*214
+		panel(ui,Rect2(x,y,312,194))
+		var icon:=TextureRect.new();icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.texture=load("res://assets/ui/"+kind+".svg");icon.position=Vector2(x+20,y+18);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.size=Vector2(58,58);icon.mouse_filter=Control.MOUSE_FILTER_IGNORE;ui.add_child(icon)
+		label(ui,"×"+str(Store.booster_count(kind)),34,Vector2(x+100,y+18),Vector2(188,58),WHITE,true)
+		label(ui,booster_name(kind),23,Vector2(x+20,y+100),Vector2(272,48),CYAN,true)
+	label(ui,t("1 obrót na pierwszą próbę · tylko raz na zapis.
+Doładowania za reklamę wybierasz dobrowolnie na planszy.","One trial rotation · once per save.
+Choose optional ad refills from the board."),18,Vector2(36,680),Vector2(648,100),MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	button(ui,t("1 Młotek + 2 Zmiany · 90 monet","1 Hammer + 2 Shuffles · 90 coins"),Rect2(36,810,648,72),func():
+		if Store.buy_rescue_pack(): boosters(false)
+		else: toast(t("Potrzebujesz 90 monet i miejsca w plecaku.","You need 90 coins and inventory space.")),false,Store.data.coins<90 or not Store.can_add_rescue_pack()).add_theme_font_size_override("font_size",20)
+	button(ui,t("Sklep · Neon Plus i pakiety","Shop · Neon Plus and packs"),Rect2(36,924,648,76),premium_shop,true).add_theme_font_size_override("font_size",21)
+	button(ui,t("Wróć do planszy","Back to board") if model!=null else t("Graj","Play"),Rect2(36,1050,648,76),func():
+		if model!=null: return_booster_board()
+		else: play_campaign(),true)
+	label(ui,"◈ "+str(int(Store.data.coins))+" NEON COINS",19,Vector2(36,1170),Vector2(648,45),CYAN)
 
 func update_rescue_ad_button() -> void:
 	if not Store.can_add_rescue_pack():
@@ -1127,6 +1144,7 @@ func no_moves() -> void:
 	checkpoint()
 	screen = "rescue"
 	var actions: Array = [[t("Zagraj ponownie za darmo","Play again for free"),func(): result_next(model.mode)]]
+	if model.can_undo(): actions.append([t("Cofnij ruch · Boostery","Undo move · Boosters"),func(): open_tactical("undo")])
 	if Store.data.boosts.hammer>0:
 		actions.append([t("Użyj Młotka 3×3","Use a 3×3 Hammer"),func(): game_screen(); select_hammer()])
 	if Store.data.boosts.shuffle>0:
@@ -1176,13 +1194,18 @@ func start_campaign(id: int) -> void:
 
 func campaign_win() -> void:
 	cancel_drag()
-	if Store.complete_campaign(model):
-		Sound.play("combo")
-		var won_attempt: String = model.campaign.attempt
-		await get_tree().create_timer(.36).timeout
-		if is_instance_valid(self) and model!=null and model.mode=="campaign" and model.campaign.attempt==won_attempt and screen=="game": campaign_result()
-	elif model.ended: campaign_result()
-	else: toast(t("Nie zapisano wyniku. Sprawdź wolne miejsce.","Result not saved. Check free storage."))
+	checkpoint()
+	Sound.play("combo")
+	var won_attempt: String=model.campaign.attempt
+	await get_tree().create_timer(.36).timeout
+	if is_instance_valid(self) and model!=null and model.mode=="campaign" and model.campaign.attempt==won_attempt and screen=="game": campaign_result()
+
+func commit_campaign_result() -> bool:
+	if model==null or model.mode!="campaign" or not Campaign.won(model): return true
+	if model.ended: return true
+	if Store.complete_campaign(model): return true
+	toast(t("Nie zapisano wyniku. Spróbuj ponownie.","Result not saved. Please retry."))
+	return false
 
 func campaign_result() -> void:
 	change("campaign_result")
@@ -1197,9 +1220,13 @@ func campaign_result() -> void:
 	else:
 		label(ui,t("ROZDZIAŁ UKOŃCZONY · ION ODBLOKOWANY","CHAPTER COMPLETE · ION UNLOCKED"),22,Vector2(44,610),Vector2(632,64),CYAN,true)
 		theme_preview("ion",Rect2(82,700,556,118))
-		button(ui,t("Użyj motywu ION","Use ION theme"),Rect2(44,858,632,78),func(): Store.purchase("ion",-1); campaign_result(),true)
-		button(ui,t("Powtórz rozdział","Replay chapter"),Rect2(44,964,632,72),func(): start_campaign(1))
-	button(ui,t("Menu główne","Main menu"),Rect2(44,1100,632,72),menu)
+		button(ui,t("Użyj motywu ION","Use ION theme"),Rect2(44,858,632,78),func():
+			if commit_campaign_result(): Store.purchase("ion",-1); campaign_result(),true)
+		button(ui,t("Powtórz rozdział","Replay chapter"),Rect2(44,964,632,72),func():
+			if commit_campaign_result(): start_campaign(1))
+	if model.can_undo(): button(ui,t("Cofnij przed zatwierdzeniem · Boostery","Undo before accepting · Boosters"),Rect2(44,1010,632,64),func(): open_tactical("undo")).add_theme_font_size_override("font_size",18)
+	button(ui,t("Zatwierdź i wróć do menu","Accept and return to menu"),Rect2(44,1100,632,72),func():
+		if commit_campaign_result(): menu())
 
 func campaign_failure() -> void:
 	cancel_drag()
@@ -1252,7 +1279,8 @@ func campaign_rescue_screen() -> void:
 	ad_state_label = label(ui,Ads.status_text(),16,Vector2(44,1108),Vector2(360,68),MUTED)
 	ad_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	update_campaign_reward_button()
-	button(ui,t("Menu główne","Main menu"),Rect2(44,1200,632,54),menu).add_theme_font_size_override("font_size",19)
+	button(ui,t("Boostery","Boosters"),Rect2(44,1200,306,54),func(): open_tactical("undo")).add_theme_font_size_override("font_size",19)
+	button(ui,t("Menu główne","Main menu"),Rect2(370,1200,306,54),menu).add_theme_font_size_override("font_size",19)
 
 func update_campaign_reward_button() -> void:
 	if screen!="campaign_rescue" or not is_instance_valid(campaign_reward_button) or model==null or model.mode!="campaign": return
@@ -1337,6 +1365,9 @@ func finalize_departed_run(source = null) -> void:
 	# its saved copy as well when starting after a cold application launch.
 	var board=source if source!=null else model
 	if board==null or board.completion_recorded: return
+	if board.mode=="campaign" and Campaign.won(board):
+		Store.complete_campaign(board)
+		return
 	var finished: bool=board.ended or (board.mode=="campaign" and board.campaign.failed) or not board.has_moves() or (board.mode=="time" and board.remaining<=0)
 	if not finished: return
 	if board.mode!="campaign" and board.run_id.is_empty(): board.run_id=Crypto.new().generate_random_bytes(16).hex_encode()
@@ -1348,7 +1379,7 @@ func finalize_departed_run(source = null) -> void:
 	Store.save()
 
 func campaign_next(next_level: int) -> void:
-	if screen!="campaign_result": return
+	if screen!="campaign_result" or not commit_campaign_result(): return
 	result_next("campaign",next_level)
 
 func result_next(mode: String, level := 0) -> void:
@@ -1416,3 +1447,123 @@ func resume_result_hammer() -> void:
 	checkpoint()
 	game_screen()
 	select_hammer()
+
+func booster_name(kind: String) -> String:
+	return {"hammer":t("Młotek 3×3","3×3 Hammer"),"shuffle":t("Zmiana figur","Shuffle"),"rotate":t("Obrót","Rotate"),"undo":t("Cofnij ruch","Undo move")}.get(kind,kind)
+
+func total_boosters() -> int:
+	var count:=0
+	for kind in BoosterRules.TYPES: count+=Store.booster_count(kind,model)
+	return count
+
+func open_tactical(focus := "rotate") -> void:
+	if model==null or Ads.fullscreen: return
+	cancel_drag();checkpoint();tactical_panel(focus)
+
+func return_booster_board() -> void:
+	if model==null: menu();return
+	var saved=Store.saved_board(run_key())
+	if saved!=null: model=saved
+	if model.mode=="campaign" and Campaign.won(model): campaign_result()
+	elif model.mode=="campaign" and model.campaign.failed: campaign_rescue_screen()
+	elif not model.has_moves() and not model.ended: no_moves()
+	else:
+		game_screen()
+		if not app_active: pause_game()
+
+func tactical_panel(focus := "rotate") -> void:
+	if model==null: return
+	var saved=Store.saved_board(run_key())
+	if saved!=null: model=saved
+	booster_focus=focus if focus in BoosterRules.TYPES else "rotate"
+	change("tactical")
+	notice.position=Vector2(36,168);notice.size=Vector2(648,24)
+	button(ui,"‹",Rect2(36,38,64,64),return_booster_board)
+	label(ui,t("BOOSTERY","BOOSTERS"),30,Vector2(120,38),Vector2(480,64),WHITE,true)
+	label(ui,t("Wybierz przedmiot. Użycie i doładowanie są osobnymi decyzjami.","Choose an item. Claiming and using it are separate decisions."),17,Vector2(36,112),Vector2(648,50),MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var descriptions: Dictionary={"hammer":t("Wskaż obszar 3×3 i usuń do 9 zajętych pól.","Choose a 3×3 area. Clear up to 9 filled cells."),"shuffle":t("Nowe trzy figury; zachowaj planszę i wynik. Classic / Time Attack.","Three new pieces; keep board and score. Classic / Time Attack."),"rotate":t("Wybierz figurę z tacki, zobacz obrót 90° i potwierdź.","Choose a tray piece, preview its 90° turn and confirm."),"undo":t("Przywróć ostatni ruch, linie i figury. Kampania / Classic, przed wynikiem.","Restore last placement, lines and pieces. Campaign / Classic before settlement.")}
+	for i in BoosterRules.TYPES.size():
+		var kind: String=BoosterRules.TYPES[i]
+		var y:=198+i*174
+		panel(ui,Rect2(36,y,648,160))
+		var icon:=TextureRect.new();icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.texture=load("res://assets/ui/"+kind+".svg");icon.position=Vector2(54,y+19);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.size=Vector2(44,44);icon.mouse_filter=Control.MOUSE_FILTER_IGNORE;ui.add_child(icon)
+		label(ui,booster_name(kind)+" ×"+str(Store.booster_count(kind,model)),23,Vector2(114,y+12),Vector2(376,52),CYAN if kind==booster_focus else WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
+		label(ui,descriptions[kind],17,Vector2(56,y+76),Vector2(598,70),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		var owned:=Store.booster_count(kind,model)>0
+		var useful:=BoosterRules.useful(model,kind)
+		button(ui,t("Użyj","Use") if owned else t("Wybierz","Select"),Rect2(504,y+14,150,49),func():
+			if owned: use_panel_booster(kind)
+			else: tactical_panel(kind),kind==booster_focus,owned and not useful).add_theme_font_size_override("font_size",18)
+	panel(ui,Rect2(36,910,648,228))
+	label(ui,booster_name(booster_focus),20,Vector2(56,916),Vector2(608,36),PURPLE,true)
+	booster_offer=button(ui,"",Rect2(56,960,608,66),watch_booster_refill,true,true)
+	booster_offer.add_theme_font_size_override("font_size",18)
+	booster_status=label(ui,"",16,Vector2(56,1038),Vector2(608,86),MUTED)
+	booster_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label(ui,t("Doładowania za reklamę w tej próbie: %d/%d","Ad refills in this attempt: %d/%d") % [model.refill_receipts.size(),int(BoosterRules.LIMITS.reward_refills_per_run)],17,Vector2(36,1146),Vector2(648,34),CYAN)
+	button(ui,t("Wróć do planszy","Back to board"),Rect2(36,1194,648,58),return_booster_board).add_theme_font_size_override("font_size",20)
+	update_tactical_offer()
+
+func update_tactical_offer() -> void:
+	if screen!="tactical" or not is_instance_valid(booster_offer): return
+	var kind:=booster_focus
+	booster_offer.disabled=true
+	if Store.booster_count(kind,model)>0:
+		booster_offer.text=t("Masz ten przedmiot — wybierz „Użyj” powyżej","You own this item — select Use above")
+		booster_status.text=t("Reklama nie jest potrzebna. Inne narzędzia zamykają bieżącą historię cofania.","No ad is needed. Other tools close the current undo history.")
+	elif not BoosterRules.useful(model,kind):
+		booster_offer.text=t("Ten przedmiot teraz nie pomoże","This item is not useful right now")
+		booster_status.text=t("Cofnięcie: ostatnie ułożenie przed rozliczeniem, kampania i Classic. Daily bez pomocników.","Undo: last placement before settlement, campaign and Classic. Daily has no boosters.")
+	elif model.refill_receipts.size()>=int(BoosterRules.LIMITS.reward_refills_per_run):
+		booster_offer.text=t("Wykorzystano 2 doładowania w tej próbie","Both ad refills used in this attempt")
+		booster_status.text=t("Możesz od razu wrócić do gry. Przedmioty w plecaku pozostają dostępne.","Return to play immediately. Owned items remain available.")
+	else:
+		var awards: Dictionary={"rotate":t("1 obrót","1 rotation"),"undo":t("1 cofnięcie","1 undo"),"hammer":t("1 młotek","1 hammer"),"shuffle":t("1 zmianę","1 shuffle")}
+		booster_offer.text=(t("▶ Obejrzyj reklamę · odbierz %s","▶ Watch an ad · claim %s") % awards[kind]) if Ads.reward_available() else (t("Ładowanie reklamy…","Loading ad…") if Ads.reward_is_loading() else t("Ponów pobieranie reklamy","Retry loading ad"))
+		booster_offer.disabled=Ads.fullscreen or Ads.reward_is_loading() or Ads.reward_cooldown_seconds()>0
+		booster_status.text=t("Nagroda trafia do plecaka. Sam zdecydujesz, kiedy jej użyć. ","Reward goes to inventory. You decide when to use it. ")+Ads.status_text()
+		if Ads.reward_available(): Store.note_refill_offer(run_key(),kind)
+
+func watch_booster_refill() -> void:
+	if screen!="tactical" or Ads.fullscreen: return
+	if not Ads.reward_available(): Ads.retry();update_tactical_offer();return
+	var key:=run_key();var kind:=booster_focus
+	var receipt:=Store.begin_refill(key,kind)
+	if receipt.is_empty(): return
+	model=Store.saved_board(key)
+	Ads.reward(func():
+		if model!=null and run_key()==key and screen=="game": checkpoint()
+		if Store.claim_refill(key,kind,receipt):
+			if model!=null and run_key()==key:
+				model=Store.saved_board(key)
+				if screen=="tactical": tactical_panel(kind)
+			toast(t("Zapisano +1: ","Saved +1: ")+booster_name(kind)),"booster_"+kind)
+
+func use_panel_booster(kind: String) -> void:
+	if model==null or not BoosterRules.useful(model,kind) or Store.booster_count(kind,model)<1: return
+	if kind=="undo":
+		if Store.apply_tactical(run_key(),"undo"):
+			model=Store.saved_board(run_key());game_screen();toast(t("Cofnięto ostatnie ułożenie. Wynik i figury przywrócone.","Last placement undone. Score and pieces restored."))
+	elif kind=="rotate":
+		game_screen();rotate_selecting=true
+		view.rotate_slots=[0,1,2].filter(func(slot):return model.can_rotate(slot));view.queue_redraw()
+		game_instruction.text=t("OBRÓT: wybierz figurę z turkusowym obrysem. Dotknij Wstecz, aby anulować.","ROTATE: choose a teal-outlined piece. Back cancels.");game_instruction.show()
+	elif kind=="hammer":
+		if model.mode=="campaign" and model.campaign.failed: screen="campaign_rescue";begin_failure_hammer()
+		else: game_screen();select_hammer()
+	elif kind=="shuffle": game_screen();use_shuffle()
+
+func rotation_preview(slot: int) -> void:
+	if not model.can_rotate(slot): return
+	var key:=run_key();var original: Array=model.hand[slot].shape.duplicate(true)
+	change("rotate_preview")
+	button(ui,"‹",Rect2(44,60,68,68),return_booster_board)
+	label(ui,t("Obrót o 90°","Rotate 90°"),30,Vector2(130,60),Vector2(460,68),WHITE,true)
+	label(ui,t("PRZED                         PO OBRÓCIE","BEFORE                         AFTER"),23,Vector2(44,244),Vector2(632,52),CYAN,true)
+	var preview=preload("res://scripts/booster_preview.gd").new();preview.before_shape=original;preview.after_shape=Board.rotated(original);preview.position=Vector2(44,340);preview.size=Vector2(632,230);ui.add_child(preview)
+	label(ui,t("Zużyjesz 1 obrót dopiero po potwierdzeniu.","One rotation is spent only after confirmation."),22,Vector2(44,642),Vector2(632,90),WHITE).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	button(ui,t("Potwierdź obrót · 1 szt.","Confirm rotation · 1 item"),Rect2(44,790,632,78),func():
+		if model!=null and run_key()==key and model.hand[slot].get("shape",[])==original and Store.apply_tactical(key,"rotate",slot):
+			model=Store.saved_board(key);game_screen();Sound.play("place"),true)
+	button(ui,t("Wybierz inną figurę","Choose another piece"),Rect2(44,900,632,70),func(): use_panel_booster("rotate"))
+	button(ui,t("Anuluj — zachowaj obrót","Cancel — keep rotation"),Rect2(44,1000,632,70),return_booster_board)

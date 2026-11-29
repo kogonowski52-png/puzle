@@ -70,7 +70,7 @@ func run() -> void:
 	check(main.screen=="game" and main.model.mode=="campaign","one tap starts campaign instead of mode chooser or shop")
 	drag_piece(0,Vector2i(5,7))
 	await create_timer(.42).timeout
-	check(main.screen=="campaign_result" and int(store.data.campaign.next)==2,"level-one touch win leads to level two")
+	check(main.screen=="campaign_result" and not main.model.ended and int(store.data.campaign.next)==1,"level-one win waits for acceptance so Undo can precede rewards")
 	button_start("Graj — poziom 2").pressed.emit()
 	var attempt: String=main.model.campaign.attempt
 	drag_piece(0,Vector2i(0,5))
@@ -112,7 +112,7 @@ func run() -> void:
 	main.menu()
 	main.play_campaign()
 	await create_timer(.42).timeout
-	check(main.screen=="campaign_result" and main.model.ended,"a saved winning move recovers its victory on restart")
+	check(main.screen=="campaign_result" and not main.model.ended and main.model.can_undo(),"saved winning move reopens before settlement and remains undoable")
 	# A completely full grid receives an explicit 3x3 clearance, not a bogus fitted piece.
 	main.start_campaign(2)
 	main.model.cells.fill(2)

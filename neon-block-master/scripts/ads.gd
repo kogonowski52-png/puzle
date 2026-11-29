@@ -119,7 +119,7 @@ func reward_cooldown_seconds() -> int:
 
 func reward(callback: Callable, placement := "other") -> bool:
 	if not reward_available(): return false
-	active_reward_kind=placement if placement in ["rescue","hammer_restart","daily_double","pack"] else "other"
+	active_reward_kind=placement if placement in ["rescue","hammer_restart","daily_double","pack","booster_rotate","booster_undo","booster_hammer","booster_shuffle"] else "other"
 	reward_show_recorded=false
 	previous_reward_time = last_reward
 	last_reward = Time.get_ticks_msec()/1000
@@ -135,6 +135,7 @@ func _reward_was_presented() -> void:
 	reward_show_recorded=true
 	Store.reset_fullscreen_gate()
 	Store.metric(active_reward_kind)
+	if active_reward_kind.begins_with("booster_"): Store.booster_metric(active_reward_kind.trim_prefix("booster_"),"shown")
 	Store.save()
 
 func automatic_reason(context: Dictionary) -> String:

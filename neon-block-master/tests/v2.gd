@@ -167,6 +167,7 @@ func run() -> void:
 	main.model.cells[8]=3
 	main.model.cells[9]=4
 	main.model.cells[18]=5
+	main.select_hammer()
 	main.use_hammer(Vector2i.ZERO)
 	check(main.model.cells[0]==0 and main.model.cells[1]==0 and main.model.cells[8]==0 and main.model.cells[9]==0 and main.model.cells[18]==5,"corner hammer only removes its clipped 2 by 2 area")
 	check(store.data.boosts.hammer==0,"edge hammer spends exactly one use")

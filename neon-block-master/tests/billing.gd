@@ -121,7 +121,7 @@ func run() -> void:
 		store.data.settings.language = lang
 		main.premium_shop()
 		await process_frame
-		check(main.screen=="premium" and main.ui.get_children().any(func(node):return node is Button and node.text.contains("6,99 zł")),"premium screen exposes catalog price in "+lang)
+		check(main.screen=="premium" and main.ui.find_children("*","Button",true,false).any(func(node):return node.text.contains("6,99 zł")),"premium screen exposes catalog price in "+lang)
 		for node in main.ui.get_children():
 			if node is Label: check(Rect2(Vector2.ZERO,Vector2(720,1280)).encloses(node.get_rect()),"premium labels fit portrait viewport in "+lang)
 		var buttons = main.ui.get_children().filter(func(node):return node is Button)

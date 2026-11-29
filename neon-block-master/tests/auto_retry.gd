@@ -105,7 +105,7 @@ func run() -> void:
 	check(ads.fullscreen and called.n==0,"zero active seconds and recent rewarded timestamp do not add an automatic cooldown")
 	native_auto.close();await frames()
 	check(called.n==1,"zero-time automatic advances selected destination exactly once")
-	check(ads.details_text().contains("2.0.4") and ads.automatic_status_text().contains("Próg czasu wyłączony") and ads.details_text().contains("Rewarded"),"diagnostics identify new version and disabled time threshold")
+	check(ads.details_text().contains("2.1.0") and ads.automatic_status_text().contains("Próg czasu wyłączony") and ads.details_text().contains("Rewarded"),"diagnostics identify new version and disabled time threshold")
 	check(ads.automatic_status_text().contains("/4") and ads.automatic_status_text().contains("/8"),"status exposes both automatic budgets")
 	# Old saved skip reasons must not falsely report a time requirement after updating.
 	store.data.monetization.last_skip="za mało czasu / not enough active time";var kept_coins:int=int(store.data.coins);store.save();store.load_data()

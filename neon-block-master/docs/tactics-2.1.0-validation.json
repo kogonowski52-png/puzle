@@ -1,0 +1,183 @@
+{
+  "version_name": "2.1.0",
+  "version_code": 18,
+  "source_branch": "automatic-2.0.4",
+  "baseline": "30c80fab0e47d9d3e95b7a26c455144a3ec95c52",
+  "automatic_policy_preserved": {
+    "completed_runs": 2,
+    "active_seconds": 0,
+    "max_per_session": 4,
+    "max_per_day": 8,
+    "tutorial_protection": true,
+    "Neon_Plus_suppression": true
+  },
+  "booster_policy": {
+    "rotate_trial_per_save": 1,
+    "undo_modes": [
+      "campaign",
+      "classic"
+    ],
+    "other_tools_invalidate_prior_undo": true,
+    "reward_refills_per_run_shared": 2,
+    "grant_on_earned_only": true,
+    "inventory_only_until_explicit_use": true
+  },
+  "new_product": {
+    "product_id": "tactical_pack_5_3",
+    "type": "INAPP",
+    "consumable": true,
+    "buy_option_id": "standard",
+    "name": "Pakiet taktyczny",
+    "description": "5 obrotów i 3 cofnięcia ruchu do Neon Block Master. Obracaj wybrane figury o 90° i cofaj ostatnie ułożenie przed rozliczeniem wyniku. Przedmioty trafiają do plecaka i są zużywane po wybraniu przez gracza.",
+    "suggested_price_pln": "4.99",
+    "displayed_price_source": "Google Play Billing only",
+    "requires_manual_play_console_activation": true,
+    "icon": "tactical-pack-icon-512.png"
+  },
+  "tests": {
+    "compiled_game_checks": {
+      "run": 2797,
+      "billing": 74,
+      "interaction": 166,
+      "v2": 1167,
+      "campaign": 121,
+      "campaign_ads": 22,
+      "hammer_restart": 63,
+      "monetization": 71,
+      "auto_retry": 46,
+      "tactics": 76
+    },
+    "python_tests": 22,
+    "rendered_ui_assertions": 14,
+    "rotation_preview_cancel_symmetric_no_spend": true,
+    "undo_row_plus_column_and_hand_refill_rng": true,
+    "undo_all_ten_campaign_goals": true,
+    "undo_pending_victory_before_coin_settlement": true,
+    "no_currency_or_completion_duplication": true,
+    "offline_dismiss_duplicate_earned_restart_tested": true,
+    "shared_refill_cap_survives_undo_and_relaunch": true,
+    "save_failure_rollback_tested": true,
+    "pending_cancel_disconnected_tactical_payment_tested": true,
+    "tactical_5_3_delivered_once_after_reload": true,
+    "existing_10_20_inventory_unchanged": true,
+    "missing_offer_button_hidden": true,
+    "parent_gate_preserved": true,
+    "sdk_and_prices": "controlled fixtures through actual GDScript adapter / Billing API; not real Google impressions or charges",
+    "actual_google_test_ad_display_verified": false,
+    "actual_play_payment_verified": false,
+    "android_device_execution_verified": false,
+    "reason": "No ADB devices, emulator or /dev/kvm",
+    "local_metrics_only": true
+  },
+  "native_billing_rebuilt_with_three_products": true,
+  "apk": {
+    "artifact": "neon-block-master-2.1.0-tactics-test.apk",
+    "sha256": "8acaf4fefc7d06f595702d96bad15aff776f70b75093504406e32b78a7be6ff5",
+    "bytes": 89807770,
+    "package": "com.neonblockmaster.puzzle.preview",
+    "version_name": "2.1.0",
+    "version_code": 18,
+    "official_google_test_units": true,
+    "purchases_disabled": true,
+    "separate_save_and_package_from_play": true,
+    "signature_v2_v3_verified": true,
+    "certificate_sha256": "2911ae6515a1cdd450467ec71f016313353a461bc50fa96f7cdd04a904646f7f",
+    "native_module_definitions_verified": true,
+    "native_zip_offsets_16kb": {
+      "lib/arm64-v8a/libc++_shared.so": 9666560,
+      "lib/arm64-v8a/libgodot_android.so": 11042816
+    },
+    "elf_load_alignment": {
+      "lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "game_scripts_identical_to_production_aab": [
+      "assets/scripts/ad_policy.gdc",
+      "assets/scripts/admob_adapter.gdc",
+      "assets/scripts/ads.gdc",
+      "assets/scripts/app_config.gdc",
+      "assets/scripts/backdrop.gdc",
+      "assets/scripts/billing.gdc",
+      "assets/scripts/board.gdc",
+      "assets/scripts/board_view.gdc",
+      "assets/scripts/booster_preview.gdc",
+      "assets/scripts/booster_rules.gdc",
+      "assets/scripts/campaign.gdc",
+      "assets/scripts/cosmetic_preview.gdc",
+      "assets/scripts/main.gdc",
+      "assets/scripts/parent_gate.gdc",
+      "assets/scripts/sound.gdc",
+      "assets/scripts/store.gdc",
+      "assets/scripts/theme_preview.gdc"
+    ],
+    "physical_android_execution_verified": false,
+    "test_ad_display_verified": false
+  },
+  "production_aab": {
+    "artifact": "neon-block-master-production-candidate-unsigned.aab",
+    "sha256": "504e6446d9d9cd7ac58a84508622404240dc2d64b21a8cb9e36e27cdc3318ca1",
+    "bytes": 34058173,
+    "package": "com.neonblockmaster.puzzle",
+    "version_code": "18",
+    "version_name": "2.1.0",
+    "mode": "production",
+    "admob": {
+      "app_id": "ca-app-pub-5988667220268461~2690935374",
+      "rewarded_id": "ca-app-pub-5988667220268461/2523414410",
+      "interstitial_id": "ca-app-pub-5988667220268461/3644924391"
+    },
+    "signed": false,
+    "debuggable": false,
+    "elf_alignment": {
+      "base/lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "base/lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "artifact_checks_passed": true,
+    "campaign_levels": 10,
+    "billing_library": "8.0.0",
+    "billing_configured": true,
+    "billing_products": {
+      "neon_plus": "neon_plus",
+      "rescue_pack": "rescue_pack_10_20",
+      "tactical_pack": "tactical_pack_5_3"
+    },
+    "live_payments_verified": false,
+    "play_approval_verified": false,
+    "device_ad_serving_verified": false
+  },
+  "ui_profiles": [
+    [
+      720,
+      1280
+    ],
+    [
+      1080,
+      2400
+    ],
+    [
+      800,
+      1280
+    ],
+    [
+      1600,
+      2560
+    ]
+  ],
+  "play_production_published": false
+}

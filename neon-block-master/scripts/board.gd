@@ -19,6 +19,10 @@ var moves := 0
 var lines := 0
 var run_id := ""
 var completion_recorded := false
+var undo_state: Dictionary = {}
+var refill_receipts: Array = []
+var refill_request: Dictionary = {}
+var refill_offers: Array = []
 var mode := "classic"
 var remaining := 180.0
 var day := ""
@@ -96,6 +100,7 @@ func place(index: int, at: Vector2i) -> Dictionary:
 	if ended or index < 0 or index >= hand.size() or hand[index].is_empty(): return {}
 	var piece: Dictionary = hand[index]
 	if not can_place(piece.shape, at): return {}
+	if mode in ["campaign","classic"] and not completion_recorded: undo_state=snapshot(false)
 	var placed: Array = []
 	for p in piece.shape:
 		var x := at.x+int(p[0])
@@ -138,6 +143,7 @@ func place(index: int, at: Vector2i) -> Dictionary:
 
 func revive() -> bool:
 	if revived or mode in ["daily","campaign"] or (mode == "time" and remaining <= 0): return false
+	undo_state={}
 	revived = true
 	ended = false
 	# Explicit reward: clear the central four rows, then deal a new hand.
@@ -148,6 +154,7 @@ func revive() -> bool:
 
 func shuffle_hand() -> bool:
 	if ended or mode in ["daily","campaign"] or cells.all(func(v): return v != 0): return false
+	undo_state={}
 	deal()
 	return true
 
@@ -160,6 +167,7 @@ func hammer(at: Vector2i) -> Array:
 			if cells[y*SIZE+x] != 0:
 				cleared.append({"x":x,"y":y,"color":cells[y*SIZE+x]})
 				cells[y*SIZE+x] = 0
+	if not cleared.is_empty(): undo_state={}
 	if mode=="campaign" and not cleared.is_empty():
 		campaign.bonus_hammer = 0
 		for cell in cleared:
@@ -169,12 +177,14 @@ func hammer(at: Vector2i) -> Array:
 				campaign.collected += 1
 	return cleared
 
-func snapshot() -> Dictionary:
-	return {"cells":cells.duplicate(),"hand":hand.duplicate(true),"score":score,"combo":combo,
+func snapshot(with_undo := true) -> Dictionary:
+	var result := {"cells":cells.duplicate(),"hand":hand.duplicate(true),"score":score,"combo":combo,
 		"moves":moves,"lines":lines,"mode":mode,"remaining":remaining,"day":day,"target":target,
-		"ended":ended,"revived":revived,"run_id":run_id,"completion_recorded":completion_recorded,"rng_state":str(rng.state),"rng_seed":str(rng.seed),"campaign":campaign.duplicate(true)}
+		"ended":ended,"revived":revived,"run_id":run_id,"completion_recorded":completion_recorded,"rng_state":str(rng.state),"rng_seed":str(rng.seed),"campaign":campaign.duplicate(true),"refill_receipts":refill_receipts.duplicate(),"refill_request":refill_request.duplicate(),"refill_offers":refill_offers.duplicate()}
+	if with_undo: result["undo_state"]=undo_state.duplicate(true)
+	return result
 
-static func restore(data: Dictionary) -> PuzzleBoard:
+static func restore(data: Dictionary, allow_undo := true) -> PuzzleBoard:
 	if not data.get("cells") is Array or data.cells.size() != 64: return null
 	for v in data.cells:
 		if not (v is float or v is int) or v < 0 or v > 5 or int(v) != v: return null
@@ -203,7 +213,30 @@ static func restore(data: Dictionary) -> PuzzleBoard:
 	if not data.rng_seed.is_valid_int() or not data.rng_state.is_valid_int(): return null
 	if not data.get("ended") is bool or not data.get("revived") is bool: return null
 	if not data.get("run_id","") is String or not data.get("completion_recorded",false) is bool: return null
+	var previous=data.get("undo_state",{})
+	if not previous is Dictionary or (not allow_undo and not previous.is_empty()): return null
+	var undo_board=null
+	if not previous.is_empty():
+		undo_board=restore(previous,false)
+		if undo_board==null or undo_board.mode!=data.mode or undo_board.moves+1!=int(data.moves) or undo_board.ended or undo_board.completion_recorded: return null
+		if data.mode=="campaign" and undo_board.campaign.attempt!=data.campaign.attempt: return null
+		if data.mode!="campaign" and undo_board.run_id!=data.get("run_id",""): return null
+	var receipts=data.get("refill_receipts",[])
+	if not receipts is Array or receipts.size()>2: return null
+	for receipt in receipts:
+		if not receipt is String or receipt.length()!=32 or not receipt.is_valid_hex_number(): return null
+	if receipts.size()==2 and receipts[0]==receipts[1]: return null
+	var request=data.get("refill_request",{})
+	if not request is Dictionary: return null
+	if not request.is_empty():
+		if not request.get("id") is String or request.id.length()!=32 or not request.id.is_valid_hex_number() or not request.get("kind") in ["rotate","undo","hammer","shuffle"]: return null
+	var offers=data.get("refill_offers",[])
+	if not offers is Array or offers.size()>8: return null
+	for offer in offers:
+		if not offer is String or offer.length()>24: return null
 	var b := PuzzleBoard.new()
+	b.undo_state=undo_board.snapshot(false) if undo_board!=null else {}
+	b.refill_receipts=receipts.duplicate();b.refill_request=request.duplicate();b.refill_offers=offers.duplicate()
 	b.run_id=data.get("run_id","")
 	b.completion_recorded=data.get("completion_recorded",false)
 	b.cells = data.cells.duplicate()
@@ -227,3 +260,39 @@ static func restore(data: Dictionary) -> PuzzleBoard:
 	b.rng.seed = int(data.rng_seed)
 	b.rng.state = int(data.rng_state)
 	return b
+
+
+static func rotated(shape: Array) -> Array:
+	var result: Array=[]
+	var height:=shape_size(shape).y
+	for point in shape: result.append([height-1-int(point[1]),int(point[0])])
+	return result
+
+static func shape_key(shape: Array) -> String:
+	var points: PackedStringArray=[]
+	for point in shape: points.append("%d,%d" % [int(point[0]),int(point[1])])
+	points.sort()
+	return ";".join(points)
+
+func can_rotate(index: int) -> bool:
+	if ended or completion_recorded or mode=="daily" or index<0 or index>=hand.size() or hand[index].is_empty(): return false
+	if mode=="campaign" and (campaign.failed or Campaign.won(self)): return false
+	return shape_key(hand[index].shape)!=shape_key(rotated(hand[index].shape))
+
+func rotate_piece(index: int) -> bool:
+	if not can_rotate(index): return false
+	hand[index].shape=rotated(hand[index].shape)
+	undo_state={}
+	return true
+
+func can_undo() -> bool:
+	return mode in ["campaign","classic"] and not ended and not completion_recorded and not undo_state.is_empty()
+
+func undo_move() -> bool:
+	if not can_undo(): return false
+	var previous=restore(undo_state,false)
+	if previous==null: return false
+	for key in ["cells","hand","score","combo","moves","lines","campaign"]: set(key,previous.get(key))
+	rng.seed=previous.rng.seed; rng.state=previous.rng.state
+	undo_state={}
+	return true

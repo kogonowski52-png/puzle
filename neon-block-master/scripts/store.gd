@@ -1,5 +1,6 @@
 extends Node
 ## Recoverable atomic JSON saves, no external services.
+const BoosterRules=preload("res://scripts/booster_rules.gd")
 const Board = preload("res://scripts/board.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const AdPolicy = preload("res://scripts/ad_policy.gd")
@@ -8,7 +9,7 @@ var data: Dictionary
 var save_ok := true
 
 func defaults() -> Dictionary:
-	return {"version":1,"monetization":AdPolicy.defaults(),"coins":0,"themes":["neon"],"theme":"neon","effects":["spark"],"effect":"spark",
+	return {"version":1,"tactical":BoosterRules.inventory_defaults(),"booster_metrics":BoosterRules.metrics_defaults(),"purchase_metrics":{},"monetization":AdPolicy.defaults(),"coins":0,"themes":["neon"],"theme":"neon","effects":["spark"],"effect":"spark",
 		"settings":{"sound":true,"music":true,"vibration":true,"language":"pl"},
 		"best":{"classic":0,"time":0,"daily":0},"stats":{"games":0,"moves":0,"lines":0,"points":0},
 		"daily":{},"login":"","session":{},"ad_free":false,"lab_charges":0,"result_bonus":{},"age_band":"unknown","age_choice_made":false,
@@ -41,6 +42,22 @@ func validate(value: Variant) -> bool:
 	if not value.get("login") is String or not value.get("ad_free") is bool: return false
 	if not value.get("age_band","unknown") in ["unknown","under_13","13_15","16_17","18_plus"]: return false
 	if not value.get("age_choice_made",false) is bool: return false
+	var tactical=value.get("tactical",BoosterRules.inventory_defaults())
+	if not tactical is Dictionary or not tactical.get("trial_granted") is bool: return false
+	for key in ["rotate","undo"]:
+		if not _number(tactical.get(key)) or int(tactical[key])!=tactical[key]: return false
+	var booster_metrics=value.get("booster_metrics",BoosterRules.metrics_defaults())
+	if not booster_metrics is Dictionary: return false
+	for kind in BoosterRules.TYPES:
+		if not booster_metrics.get(kind) is Dictionary: return false
+		for key in ["offers","clicks","shown","awarded","used"]:
+			if not _number(booster_metrics[kind].get(key)): return false
+	var purchases=value.get("purchase_metrics",{})
+	if not purchases is Dictionary or purchases.size()>3: return false
+	for id in purchases:
+		if not id in ["neon_plus","rescue_pack_10_20","tactical_pack_5_3"] or not purchases[id] is Dictionary: return false
+		for key in purchases[id]:
+			if not key in ["views","opened","checkout","confirmed","cancelled","pending"] or not _number(purchases[id][key]): return false
 	var boosts = value.get("boosts",{"hammer":1,"shuffle":2})
 	if not boosts is Dictionary or boosts.size()!=2: return false
 	for key in ["hammer","shuffle"]:
@@ -181,21 +198,27 @@ func valid_billing_receipt(receipt: Variant) -> bool:
 	return true
 
 func apply_verified_purchase(product: String, receipt: String) -> bool:
-	if not product in ["neon_plus","rescue_pack_10_20"] or not valid_billing_receipt(receipt): return false
+	if not product in ["neon_plus","rescue_pack_10_20","tactical_pack_5_3"] or not valid_billing_receipt(receipt): return false
 	var duplicate: bool = receipt in data.billing_receipts
-	if duplicate and product=="rescue_pack_10_20": return true
+	if duplicate and product!="neon_plus": return true
 	if not duplicate and data.billing_receipts.size()>=10000: return false
 	if product=="rescue_pack_10_20" and (data.boosts.hammer>999999990 or data.boosts.shuffle>999999980): return false
+	if product=="tactical_pack_5_3" and (data.tactical.rotate>999999995 or data.tactical.undo>999999997): return false
 	var before := data.duplicate(true)
 	if product=="neon_plus":
 		data.neon_plus = true
 		data.ad_free = true
 		if not "cyber_galaxy" in data.themes: data.themes.append("cyber_galaxy")
 		if not "nova" in data.effects: data.effects.append("nova")
+	elif product=="tactical_pack_5_3":
+		data.tactical.rotate+=5
+		data.tactical.undo+=3
 	else:
 		data.boosts.hammer += 10
 		data.boosts.shuffle += 20
-	if not duplicate: data.billing_receipts.append(receipt)
+	if not duplicate:
+		data.billing_receipts.append(receipt)
+		purchase_metric(product,"confirmed")
 	if save(): return true
 	data = before
 	return false
@@ -344,6 +367,8 @@ func tester_details() -> String:
 	var hammer: Dictionary = data.tester.get("hammer_restart",{"offers":0,"clicks":0,"shown":0,"awarded":0})
 	lines.append("Hammer restart: ready offers=%d, clicks=%d, SDK shown=%d, rewarded new attempts=%d" % [int(hammer.offers),int(hammer.clicks),int(hammer.shown),int(hammer.awarded)])
 	lines.append(monetization_details())
+	lines.append("Booster opportunities / LOCAL: "+JSON.stringify(data.booster_metrics))
+	lines.append("Play offers vs verified transactions / LOCAL: "+JSON.stringify(data.purchase_metrics))
 	lines.append("Daily: %d different completed dates (local clock)" % daily_stamps())
 	return "\n".join(lines)
 
@@ -506,3 +531,87 @@ func monetization_details() -> String:
 	for entry in state.daily_double.values():
 		if entry.claimed: claims+=1
 	return "LOCAL monetization (since 2.0.2, this save only, no game-wide analytics):\nSDK shows: automatic=%d, rescue=%d, hammer restart=%d, Daily double=%d, pack=%d, other=%d\nAfter automatic: first move=%d, left without move=%d, unresolved=%d\nGate: Próg czasu wyłączony / Time threshold disabled, %d completed; day %s: shown=%d, reserved/uncertain=%d\nDaily doubles claimed=%d; ready offers=%d, clicks=%d" % [int(values.automatic),int(values.rescue),int(values.hammer_restart),int(values.daily_double),int(values.pack),int(values.other),int(values.first_moves),int(values.left_without_move),0 if state.followup.is_empty() else 1,int(state.completed),state.day,int(state.daily_automatic),state.reservations.size(),claims,int(values.daily_double_offers),int(values.daily_double_clicks)]
+
+
+func booster_count(kind: String, board=null) -> int:
+	if kind in ["rotate","undo"]: return int(data.tactical.get(kind,0))
+	var count:=int(data.boosts.get(kind,0))
+	if kind=="hammer" and board!=null and board.mode=="campaign": count+=int(board.campaign.get("bonus_hammer",0))
+	return count
+
+func board_key(board) -> String:
+	return "campaign:"+str(board.campaign.attempt) if board.mode=="campaign" else str(board.run_id)
+
+func saved_board(key: String):
+	var board=Board.restore(data.campaign.session if key.begins_with("campaign:") else data.session)
+	return board if board!=null and board_key(board)==key else null
+
+func save_board(board) -> void:
+	if board.mode=="campaign": data.campaign.session=board.snapshot()
+	else: data.session=board.snapshot()
+
+func booster_metric(kind: String, event: String) -> void:
+	if kind in BoosterRules.TYPES and data.booster_metrics[kind].has(event): data.booster_metrics[kind][event]=mini(1000000000,int(data.booster_metrics[kind][event])+1)
+
+func purchase_metric(id: String, event: String) -> void:
+	if not data.purchase_metrics.has(id): data.purchase_metrics[id]={}
+	data.purchase_metrics[id][event]=mini(1000000000,int(data.purchase_metrics[id].get(event,0))+1)
+
+func apply_tactical(key: String, kind: String, slot := -1) -> bool:
+	var board=saved_board(key)
+	if not kind in ["rotate","undo"] or board==null or booster_count(kind)<1 or not BoosterRules.useful(board,kind): return false
+	var before:=data.duplicate(true)
+	var score:int=board.score;var moves:int=board.moves;var lines:int=board.lines
+	if not (board.rotate_piece(slot) if kind=="rotate" else board.undo_move()): return false
+	data.tactical[kind]-=1
+	if kind=="undo":
+		data.stats.moves=maxi(0,int(data.stats.moves)-(moves-board.moves))
+		data.stats.lines=maxi(0,int(data.stats.lines)-(lines-board.lines))
+		data.stats.points=maxi(0,int(data.stats.points)-(score-board.score))
+	booster_metric(kind,"used")
+	save_board(board)
+	if save(): return true
+	data=before
+	return false
+
+func note_refill_offer(key: String, kind: String) -> void:
+	var board=saved_board(key)
+	if board==null or not BoosterRules.useful(board,kind) or booster_count(kind,board)>0 or board.refill_receipts.size()>=int(BoosterRules.LIMITS.reward_refills_per_run): return
+	var id:=kind+":"+str(board.refill_receipts.size())
+	if id in board.refill_offers: return
+	board.refill_offers.append(id);booster_metric(kind,"offers");save_board(board);save()
+
+func begin_refill(key: String, kind: String) -> String:
+	var board=saved_board(key)
+	if board==null or not BoosterRules.useful(board,kind) or booster_count(kind,board)>0 or board.refill_receipts.size()>=int(BoosterRules.LIMITS.reward_refills_per_run): return ""
+	var before:=data.duplicate(true)
+	var id:=Crypto.new().generate_random_bytes(16).hex_encode()
+	board.refill_request={"id":id,"kind":kind};booster_metric(kind,"clicks");save_board(board)
+	if save(): return id
+	data=before
+	return ""
+
+func claim_refill(key: String, kind: String, receipt: String) -> bool:
+	var board=saved_board(key)
+	if board==null or board.ended or board.completion_recorded or board.refill_request.get("id","")!=receipt or board.refill_request.get("kind","")!=kind or receipt in board.refill_receipts or board.refill_receipts.size()>=int(BoosterRules.LIMITS.reward_refills_per_run): return false
+	var before:=data.duplicate(true)
+	if kind in ["rotate","undo"]: data.tactical[kind]+=1
+	else: data.boosts[kind]+=1
+	board.refill_receipts.append(receipt);board.refill_request={}
+	booster_metric(kind,"awarded");save_board(board)
+	if save(): return true
+	data=before
+	return false
+
+func use_owned_campaign_hammer(attempt: String, at: Vector2i) -> Array:
+	var board=saved_board("campaign:"+attempt)
+	if board==null or board.campaign.failed or data.boosts.hammer<1: return []
+	var before:=data.duplicate(true)
+	var bonus:int=int(board.campaign.get("bonus_hammer",0))
+	board.campaign.bonus_hammer=1
+	var cleared: Array=board.hammer(at)
+	if cleared.is_empty(): return []
+	board.campaign.bonus_hammer=bonus;data.boosts.hammer-=1;save_board(board)
+	if save(): return cleared
+	data=before
+	return []

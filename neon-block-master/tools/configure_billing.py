@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCTS = {'neon_plus':'neon_plus','rescue_pack':'rescue_pack_10_20'}
+PRODUCTS = {'neon_plus':'neon_plus','rescue_pack':'rescue_pack_10_20','tactical_pack':'tactical_pack_5_3'}
 
 def validate_key(value):
     if not isinstance(value,str): raise ValueError('Public licensing key must be Base64 text')

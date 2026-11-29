@@ -2,6 +2,8 @@ extends Node
 var music: AudioStreamPlayer
 var voices: Array[AudioStreamPlayer] = []
 var cursor := 0
+var ad_active := false
+var app_suspended := false
 
 func _ready() -> void:
 	music = AudioStreamPlayer.new()
@@ -23,9 +25,10 @@ func apply() -> void:
 	if Store.data.settings.music:
 		if not music.playing: music.play()
 	else: music.stop()
+	music.stream_paused=ad_active or app_suspended
 
 func play(kind: String) -> void:
-	if not Store.data.settings.sound: return
+	if ad_active or app_suspended or not Store.data.settings.sound: return
 	var player: AudioStreamPlayer = voices[cursor % voices.size()]
 	cursor += 1
 	player.stream = load("res://assets/audio/"+kind+".wav")
@@ -36,8 +39,9 @@ func haptic() -> void:
 
 func _notification(what: int) -> void:
 	if music == null: return
-	if what == NOTIFICATION_APPLICATION_PAUSED: music.stream_paused = true
-	elif what == NOTIFICATION_APPLICATION_RESUMED: music.stream_paused = false
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]: app_suspended=true
+	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]: app_suspended=false
+	music.stream_paused=ad_active or app_suspended
 
 func shutdown() -> void:
 	music.stop()
@@ -48,3 +52,9 @@ func shutdown() -> void:
 
 func _exit_tree() -> void:
 	shutdown()
+
+func set_ad_active(active: bool) -> void:
+	ad_active=active
+	if music!=null: music.stream_paused=ad_active or app_suspended
+	if active:
+		for voice in voices: voice.stop()

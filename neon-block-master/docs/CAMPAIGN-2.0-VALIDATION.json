@@ -1,0 +1,191 @@
+{
+  "version_name": "2.0.0",
+  "version_code": 13,
+  "branch": "campaign-2.0",
+  "base_commit": "5a5a30342b7c7ca52d0c004f4f957a6b8dc884c9",
+  "last_delivered_version_code": 12,
+  "package": "com.neonblockmaster.puzzle",
+  "source_checks": {
+    "core": 2798,
+    "billing": 110,
+    "interaction": 166,
+    "v2": 1175,
+    "campaign": 121,
+    "campaign_ad_callbacks": 22,
+    "python": 22,
+    "failures": 0
+  },
+  "compiled_aab_resource_checks": {
+    "core": 2798,
+    "billing": 110,
+    "interaction": 166,
+    "v2": 1175,
+    "campaign": 121,
+    "campaign_ad_callbacks": 22,
+    "failures": 0
+  },
+  "renderer": "Godot 4.6.3 / Linux / OpenGL Compatibility / Mesa llvmpipe / Xvfb",
+  "engine_input_campaign_flow_checks": 14,
+  "engine_input_classic_checks": 6,
+  "rendered_campaign_levels_completed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "first_flow_executed": "Home -> level 1 -> win -> level 2 -> lose -> free retry -> win",
+  "screenshots_actual_game_frames": true,
+  "layouts_tested": [
+    [
+      720,
+      1280
+    ],
+    [
+      1080,
+      2400
+    ],
+    [
+      800,
+      1280
+    ],
+    [
+      1600,
+      2560
+    ]
+  ],
+  "languages": [
+    "pl",
+    "en"
+  ],
+  "all_levels_have_free_engine_verified_solutions": true,
+  "campaign_separate_from_legacy_session": true,
+  "old_save_and_neon_plus_migration_tested": true,
+  "public_licensing_key_sha256": "59a5f20c093aa4c1d364c6b3b06a8bcd0e2dd55c59cd9aee3ffdfdbe948c2d20",
+  "rescue_once_per_attempt_persisted": true,
+  "rescue_stale_and_duplicate_earned_callback_rejected": true,
+  "full_board_rescue_clears_highlighted_3x3_and_gives_fitting_block": true,
+  "daily_reward_unique_dates_needed": 5,
+  "daily_missed_days_preserve_stamps": true,
+  "theme_rewards": {
+    "chapter_1": "ion",
+    "five_daily_dates": "tidal"
+  },
+  "telemetry_scope": "This device save only, since campaign update; local JSON, no game server or data upload; preview and Play saves are separate.",
+  "telemetry_rescue_fields": {
+    "offers": "first rescue screen in an attempt, even if ad unavailable",
+    "clicks": "accepted request to show a ready rewarded ad",
+    "shown": "SDK on_ad_showed_full_screen_content, once",
+    "awarded": "earned reward saved atomically to the matching attempt, once"
+  },
+  "android_device_or_google_services_emulator_available": false,
+  "android_execution_verified": false,
+  "google_test_ad_impression_verified": false,
+  "google_test_ad_earned_reward_verified": false,
+  "production_ad_serving_verified": false,
+  "real_play_purchase_verified": false,
+  "published_to_google_play_production": false,
+  "owner_private_key_or_password_included": false,
+  "ad_profile_preserved": {
+    "child_directed": true,
+    "under_age": true,
+    "max_content_rating": "G",
+    "npa": "1"
+  },
+  "aab": {
+    "artifact": "neon-block-master-production-candidate-unsigned.aab",
+    "sha256": "82b0f8a507ee6c3f3a9c74914cf05acac8ab500cf6d4ba81fd16e58e90345cc3",
+    "bytes": 33998081,
+    "package": "com.neonblockmaster.puzzle",
+    "version_code": "13",
+    "version_name": "2.0.0",
+    "mode": "production",
+    "admob": {
+      "app_id": "ca-app-pub-5988667220268461~2690935374",
+      "rewarded_id": "ca-app-pub-5988667220268461/2523414410",
+      "interstitial_id": "ca-app-pub-5988667220268461/3644924391"
+    },
+    "signed": false,
+    "debuggable": false,
+    "elf_alignment": {
+      "base/lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "base/lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "artifact_checks_passed": true,
+    "campaign_levels": 10,
+    "billing_library": "8.0.0",
+    "billing_configured": true,
+    "billing_products": {
+      "neon_plus": "neon_plus",
+      "rescue_pack": "rescue_pack_10_20"
+    },
+    "live_payments_verified": false,
+    "play_approval_verified": false,
+    "device_ad_serving_verified": false,
+    "expected_upload_certificate_sha256": "813efb0ae5ebf0cba2c270a7492d623a94053b46417bc00053c541c567fee467",
+    "billing_products_activated_by_owner": true,
+    "intended_track": "internal_testing",
+    "ready_for_public_release": false
+  },
+  "test_apk": {
+    "artifact": "neon-block-master-2.0-campaign-test.apk",
+    "sha256": "bf16e07dfcc61bfa4a3b8b89f579ee8e698d7e68af601c95a8250e9050b6e6c3",
+    "bytes": 89745260,
+    "package": "com.neonblockmaster.puzzle.preview",
+    "version_name": "2.0.0",
+    "version_code": 13,
+    "official_google_test_units": true,
+    "purchases_disabled": true,
+    "separate_save_and_package_from_play": true,
+    "signature_v2_v3_verified": true,
+    "certificate_sha256": "2911ae6515a1cdd450467ec71f016313353a461bc50fa96f7cdd04a904646f7f",
+    "native_module_definitions_verified": true,
+    "native_zip_offsets_16kb": {
+      "lib/arm64-v8a/libc++_shared.so": 9666560,
+      "lib/arm64-v8a/libgodot_android.so": 11042816
+    },
+    "elf_load_alignment": {
+      "lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "game_scripts_identical_to_production_aab": [
+      "assets/scripts/admob_adapter.gdc",
+      "assets/scripts/ads.gdc",
+      "assets/scripts/app_config.gdc",
+      "assets/scripts/backdrop.gdc",
+      "assets/scripts/billing.gdc",
+      "assets/scripts/board.gdc",
+      "assets/scripts/board_view.gdc",
+      "assets/scripts/campaign.gdc",
+      "assets/scripts/cosmetic_preview.gdc",
+      "assets/scripts/main.gdc",
+      "assets/scripts/parent_gate.gdc",
+      "assets/scripts/sound.gdc",
+      "assets/scripts/store.gdc",
+      "assets/scripts/theme_preview.gdc"
+    ],
+    "physical_android_execution_verified": false,
+    "test_ad_display_verified": false
+  }
+}

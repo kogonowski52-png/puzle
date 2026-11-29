@@ -11,7 +11,7 @@ func _draw() -> void:
 		for y in 2:
 			var color: Color = COLORS[(x+y)%5]
 			var box := StyleBoxFlat.new()
-			box.bg_color = color.darkened(.65)
+			box.bg_color = color.darkened(.12)
 			box.border_color = Color(color,.85)
 			box.set_border_width_all(2)
 			box.set_corner_radius_all(7)

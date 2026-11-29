@@ -1,6 +1,7 @@
 extends Node
 ## SDK adapter is loaded only on Android with the actual native singletons.
 ## No simulated impressions or rewards. Entitlement can later be set by verified Billing.
+signal reward_presented
 signal availability_changed
 signal fullscreen_changed(active: bool)
 var adapter: Node
@@ -32,6 +33,7 @@ func start_if_allowed() -> void:
 	adapter = sdk.new()
 	add_child(adapter)
 	adapter.changed.connect(func(): availability_changed.emit())
+	adapter.reward_presented.connect(func(): reward_presented.emit())
 	adapter.reward_failed.connect(func():
 		last_reward = previous_reward_time
 		availability_changed.emit())

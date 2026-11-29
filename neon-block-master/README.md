@@ -1,3 +1,21 @@
+# Neon Block Master 2.0 — kampania / versionCode 13
+
+Duży przycisk „Graj — poziom X”, dziesięć ukończonych poziomów, jasne cele,
+bezpłatna ponowna próba, konkretny ratunek za opcjonalną reklamę, ION za rozdział
+i TIDAL za pięć różnych Daily. Nowa kampania ma osobny zapis; rekordy, monety,
+pomocnicy i Neon Plus są zachowane. Pakiet aktualizacji: `com.neonblockmaster.puzzle`.
+
+**[Działanie, poziomy, testy i instrukcja telefonu](docs/CAMPAIGN-2.0.md).**
+Gotowe pliki: [apk-download](https://github.com/kogonowski52-png/puzle/tree/apk-download).
+APK testowy instaluje się obok Play. AAB/code13 wymaga dotychczasowego podpisu
+właściciela i służy testom wewnętrznym. Nie publikowano na produkcji.
+Uruchomiono i ukończono poziomy 1–10 w Godot na Linuxie. Faktycznego wyświetlenia
+reklamy Google ani płatności na Androidzie nie potwierdzono — brak urządzenia.
+
+Poniżej dokumentacja wcześniejszego podglądu planszy i wydań historycznych:
+
+---
+
 # Neon Block Master 2.0.0 / kod 12 — aktualizacja gry z Google Play
 
 Przebudowana plansza i obsługa przeciągania, dopasowane tacki, jasne klocki,

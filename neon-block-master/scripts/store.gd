@@ -1,6 +1,7 @@
 extends Node
 ## Recoverable atomic JSON saves, no external services.
 const Board = preload("res://scripts/board.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 const PATH := "user://progress.json"
 var data: Dictionary
 var save_ok := true
@@ -10,7 +11,7 @@ func defaults() -> Dictionary:
 		"settings":{"sound":true,"music":true,"vibration":true,"language":"pl"},
 		"best":{"classic":0,"time":0,"daily":0},"stats":{"games":0,"moves":0,"lines":0,"points":0},
 		"daily":{},"login":"","session":{},"ad_free":false,"lab_charges":0,"result_bonus":{},"age_band":"unknown","age_choice_made":false,
-		"boosts":{"hammer":1,"shuffle":2},"boost_receipts":[],"neon_plus":false,"billing_receipts":[],"tutorial_done":false}
+		"boosts":{"hammer":1,"shuffle":2},"boost_receipts":[],"neon_plus":false,"billing_receipts":[],"tutorial_done":false,"campaign":{"next":1,"completed":[],"session":{}},"tester":{"levels":{},"rescue":{"offers":0,"clicks":0,"shown":0,"awarded":0}}}
 
 func _ready() -> void:
 	load_data()
@@ -23,7 +24,7 @@ func validate(value: Variant) -> bool:
 		if not value.get(k) is Array or value[k].size() > 20: return false
 		for entry in value[k]:
 			if not entry is String: return false
-	if not value.get("theme") in ["neon","aurora","sunset","plasma","cyber_galaxy"] or not value.get("effect") in ["spark","orbit","nova"]: return false
+	if not value.get("theme") in ["neon","aurora","sunset","plasma","cyber_galaxy","ion","tidal"] or not value.get("effect") in ["spark","orbit","nova"]: return false
 	if not value.theme in value.themes or not value.effect in value.effects: return false
 	for k in ["settings","best","stats","daily","session"]:
 		if not value.get(k) is Dictionary: return false
@@ -61,6 +62,23 @@ func validate(value: Variant) -> bool:
 		if not bonus.get("id") is String or bonus.id.is_empty(): return false
 		if not _number(bonus.get("amount")) or bonus.amount < 1 or int(bonus.amount) != bonus.amount: return false
 		if not bonus.get("claimed") is bool: return false
+	var campaign = value.get("campaign",{"next":1,"completed":[],"session":{}})
+	if not campaign is Dictionary or not _number(campaign.get("next")) or int(campaign.next)!=campaign.next or campaign.next<1 or campaign.next>Campaign.levels().size(): return false
+	if not campaign.get("completed") is Array or campaign.completed.size()>Campaign.levels().size(): return false
+	for id in campaign.completed:
+		if not _number(id) or int(id)!=id or Campaign.definition(int(id)).is_empty(): return false
+	if not campaign.get("session") is Dictionary: return false
+	if not campaign.session.is_empty():
+		var saved = Board.restore(campaign.session)
+		if saved==null or saved.mode!="campaign": return false
+	var tester = value.get("tester",{"levels":{},"rescue":{"offers":0,"clicks":0,"shown":0,"awarded":0}})
+	if not tester is Dictionary or not tester.get("levels") is Dictionary or tester.levels.size()>100: return false
+	for key in tester.levels:
+		var entry = tester.levels[key]
+		if not key is String or not entry is Dictionary or not _number(entry.get("starts")) or not _number(entry.get("wins")): return false
+	if not tester.get("rescue") is Dictionary: return false
+	for key in ["offers","clicks","shown","awarded"]:
+		if not _number(tester.rescue.get(key)): return false
 	if not value.session.is_empty() and Board.restore(value.session) == null: return false
 	return true
 
@@ -76,6 +94,9 @@ func load_data() -> void:
 			data = defaults()
 			data.merge(parsed,true)
 			if not parsed.has("tutorial_done"): data.tutorial_done = int(data.stats.moves)>0
+			unlock_daily_theme()
+			var next := Campaign.next_level(data.campaign.completed)
+			if data.campaign.next!=next: data.campaign.next=next
 			return
 
 func save() -> bool:
@@ -114,11 +135,12 @@ func login_reward() -> int:
 func daily_reward(date: String) -> int:
 	if data.daily.get(date,false): return 0
 	data.daily[date] = true
+	unlock_daily_theme()
 	data.coins += 80
 	return 80
 
 func purchase(id: String, price: int, effect := false) -> bool:
-	var catalog := {"spark":0,"orbit":90,"nova":-1} if effect else {"neon":0,"aurora":120,"sunset":180,"plasma":240,"cyber_galaxy":-1}
+	var catalog := {"spark":0,"orbit":90,"nova":-1} if effect else {"neon":0,"aurora":120,"sunset":180,"plasma":240,"cyber_galaxy":-1,"ion":-1,"tidal":-1}
 	if not catalog.has(id) or int(catalog[id]) != price: return false
 	var before := data.duplicate(true)
 	var key := "effects" if effect else "themes"
@@ -238,10 +260,67 @@ func buy_rescue_pack() -> bool:
 func spend_boost(id: String, session: Dictionary) -> bool:
 	if not id in ["hammer","shuffle"] or int(data.boosts.get(id,0))<1: return false
 	var board = Board.restore(session)
-	if board==null or board.mode=="daily" or board.ended: return false
+	if board==null or board.mode in ["daily","campaign"] or board.ended: return false
 	var before := data.duplicate(true)
 	data.boosts[id] -= 1
 	data.session = session
 	if save(): return true
 	data = before
 	return false
+
+func daily_stamps() -> int:
+	var count := 0
+	for date in data.daily:
+		if data.daily[date] and date.length()==10 and Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_datetime_string(date+"T00:00:00")))==date: count += 1
+	return count
+
+func unlock_daily_theme() -> void:
+	if daily_stamps()>=5 and not "tidal" in data.themes: data.themes.append("tidal")
+
+func count_level(id: int, key: String) -> void:
+	var index := str(id)
+	if not data.tester.levels.has(index): data.tester.levels[index] = {"starts":0,"wins":0}
+	data.tester.levels[index][key] = mini(1000000000,int(data.tester.levels[index][key])+1)
+
+func count_rescue(key: String) -> void:
+	data.tester.rescue[key] = mini(1000000000,int(data.tester.rescue[key])+1)
+
+func complete_campaign(board) -> bool:
+	if board.mode!="campaign" or board.ended or not Campaign.won(board): return false
+	var before := data.duplicate(true)
+	var id := int(board.campaign.level)
+	board.ended = true
+	count_level(id,"wins")
+	data.stats.games += 1
+	if not data.campaign.completed.any(func(done): return int(done)==id):
+		data.campaign.completed.append(id)
+		data.coins += 20
+	data.campaign.next = Campaign.next_level(data.campaign.completed)
+	var reward: String = Campaign.definition(id).get("reward_theme","")
+	if not reward.is_empty() and not reward in data.themes: data.themes.append(reward)
+	data.campaign.session = board.snapshot()
+	if save(): return true
+	data = before
+	board.ended = false
+	return false
+
+func claim_campaign_rescue(attempt: String) -> bool:
+	var saved: Dictionary = data.campaign.session
+	var board = Board.restore(saved)
+	if board==null or board.mode!="campaign" or board.campaign.attempt!=attempt or board.campaign.rescue_used: return false
+	var before := data.duplicate(true)
+	if not Campaign.apply_rescue(board): return false
+	data.campaign.session = board.snapshot()
+	count_rescue("awarded")
+	if save(): return true
+	data = before
+	return false
+
+func tester_details() -> String:
+	var lines: PackedStringArray = ["Neon Block Master / "+str(ProjectSettings.get_setting("application/config/version")),"Scope: LOCAL DEVICE, since campaign update; no server analytics.","Package: "+("preview (separate test save)" if OS.has_feature("ads_test") else "main application save")]
+	for level in Campaign.levels():
+		var entry: Dictionary = data.tester.levels.get(str(int(level.id)),{"starts":0,"wins":0})
+		lines.append("Level %d: starts=%d, completed=%d" % [int(level.id),int(entry.starts),int(entry.wins)])
+	lines.append("Rescue: offers=%d, clicks=%d, SDK shown=%d, saved earned rewards=%d" % [int(data.tester.rescue.offers),int(data.tester.rescue.clicks),int(data.tester.rescue.shown),int(data.tester.rescue.awarded)])
+	lines.append("Daily: %d different completed dates (local clock)" % daily_stamps())
+	return "\n".join(lines)

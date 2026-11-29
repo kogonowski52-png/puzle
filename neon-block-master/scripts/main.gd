@@ -1,5 +1,6 @@
 extends Control
 const Board = preload("res://scripts/board.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 const View = preload("res://scripts/board_view.gd")
 const Backdrop = preload("res://scripts/backdrop.gd")
 const WHITE := Color("eff3ff")
@@ -35,6 +36,11 @@ var premium_status: Label
 var rescue_ad_button: Button
 var suppress_mouse_until := 0
 var drag_has_motion := false
+var campaign_reward_button: Button
+var campaign_retry_button: Button
+var campaign_ad_attempt := ""
+var campaign_ad_shown := false
+var tester_report_label: Label
 
 func t(pl: String, en: String) -> String:
 	return pl if Store.data.settings.language == "pl" else en
@@ -64,18 +70,20 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(resize_stage)
 	resize_stage()
 	Ads.availability_changed.connect(_ads_changed)
+	Ads.reward_presented.connect(_campaign_ad_presented)
 	Billing.changed.connect(_billing_changed)
 	Billing.message.connect(_billing_message)
 	Ads.fullscreen_changed.connect(func(active):
+		if not active: campaign_ad_attempt = ""
 		if active and screen == "game": pause_game()
 		elif screen == "result": result_screen())
 	label(ui,"NEON",64,Vector2(40,440),Vector2(640,100),CYAN,true)
 	label(ui,"BLOCK MASTER",36,Vector2(40,535),Vector2(640,65),WHITE,true)
-	label(ui,t("ZNAJDŹ SWÓJ RYTM","FIND YOUR FLOW"),16,Vector2(40,628),Vector2(640,40),MUTED)
+	label(ui,t("ROZDZIAŁ 1 · PIERWSZE ŚWIATŁO","CHAPTER 1 · FIRST LIGHT"),16,Vector2(40,628),Vector2(640,40),MUTED)
 	var tween := create_tween()
 	ui.modulate.a = 0
-	tween.tween_property(ui,"modulate:a",1.0,.65)
-	tween.tween_interval(.5)
+	tween.tween_property(ui,"modulate:a",1.0,.25)
+	tween.tween_interval(.1)
 	tween.tween_callback(func():
 		launch_menu())
 
@@ -195,10 +203,10 @@ func menu() -> void:
 	tw.tween_property(icon,"position:y",125.0,1.8).set_trans(Tween.TRANS_SINE)
 	label(ui,"NEON",66,Vector2(40,326),Vector2(640,82),WHITE,true)
 	label(ui,"BLOCK MASTER",30,Vector2(40,406),Vector2(640,46),CYAN,true)
-	label(ui,t("Układaj. Łącz. Bij rekordy.","Place. Clear. Beat your best."),19,Vector2(40,465),Vector2(640,38),MUTED)
-	button(ui,t("GRAJ  →","PLAY  →"),Rect2(48,538,624,92),modes,true).add_theme_font_size_override("font_size",27)
-	if can_resume(): button(ui,t("Wznów zapisane klocki","Continue your saved game"),Rect2(48,650,624,70),resume_game)
-	else: label(ui,t("Classic • Time Attack • Daily","Classic • Time Attack • Daily"),17,Vector2(48,650),Vector2(624,48),MUTED)
+	label(ui,t("Rozdział 1 • Pierwsze światło","Chapter 1 • First light"),19,Vector2(40,465),Vector2(640,38),MUTED)
+	var next := next_campaign_level()
+	button(ui,t("Graj — poziom %d  →","Play — level %d  →") % next,Rect2(48,538,624,92),play_campaign,true).add_theme_font_size_override("font_size",27)
+	button(ui,t("Inne tryby • Classic / Time Attack","More modes • Classic / Time Attack"),Rect2(48,650,624,70),modes).add_theme_font_size_override("font_size",20)
 	button(ui,t("Wyzwanie dnia","Daily challenge"),Rect2(48,756,300,88),daily_screen)
 	button(ui,t("Sklep","Shop"),Rect2(372,756,300,88),shop)
 	button(ui,t("Pomocnicy  •  %d / %d","Boosters  •  %d / %d") % [Store.data.boosts.hammer,Store.data.boosts.shuffle],Rect2(48,870,624,82),func(): boosters(false))
@@ -219,7 +227,9 @@ func modes() -> void:
 		label(ui,details[i],17,Vector2(70,y+74),Vector2(580,40),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
 		var mode: String = ["classic","time","daily"][i]
 		button(ui,t("Rozpocznij  →","Start  →"),Rect2(70,y+132,580,62),func(): request_start(mode),i==0)
-	if can_resume(): label(ui,t("Nowa gra zastąpi zapisany postęp — potwierdzisz wybór.","Starting a new game replaces your save — confirmation follows."),15,Vector2(44,1060),Vector2(632,60),MUTED)
+	if can_resume():
+		button(ui,t("Wznów dodatkowy tryb","Continue extra mode"),Rect2(44,1060,632,64),resume_game)
+		label(ui,t("Nowa gra zastąpi zapisany postęp — potwierdzisz wybór.","Starting a new game replaces your save — confirmation follows."),15,Vector2(44,1140),Vector2(632,60),MUTED)
 
 func request_start(mode: String) -> void:
 	if can_resume():
@@ -252,19 +262,30 @@ func game_screen() -> void:
 	if view.model!=model: view.reset_effects()
 	view.model = model
 	view.active = true
-	label(ui,"NEON / "+model.mode.to_upper(),16,Vector2(38,28),Vector2(470,28),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
-	button(ui,"Ⅱ",Rect2(614,34,68,68),pause_game).tooltip_text = t("Pauza","Pause")
-	label(ui,t("WYNIK","SCORE"),13,Vector2(38,70),Vector2(300,25),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
-	score_label = label(ui,str(model.score),48,Vector2(34,91),Vector2(340,59),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
-	label(ui,t("REKORD","BEST"),13,Vector2(408,69),Vector2(164,25),MUTED)
-	label(ui,str(int(Store.data.best[model.mode])),27,Vector2(408,98),Vector2(164,43),PURPLE,true)
-	sub_label = label(ui,"",16,Vector2(36,151),Vector2(648,27),CYAN)
+	if model.mode=="campaign":
+		var definition := Campaign.definition(int(model.campaign.level))
+		label(ui,t("POZIOM %d · ","LEVEL %d · ") % int(model.campaign.level)+definition.title[Store.data.settings.language],22,Vector2(38,26),Vector2(560,45),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
+		button(ui,"Ⅱ",Rect2(614,34,68,68),pause_game)
+		score_label = label(ui,str(model.score),29,Vector2(38,92),Vector2(180,48),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
+		sub_label = label(ui,"",18,Vector2(216,85),Vector2(460,88),WHITE)
+		sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		label(ui,"NEON / "+model.mode.to_upper(),16,Vector2(38,28),Vector2(470,28),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
+		button(ui,"Ⅱ",Rect2(614,34,68,68),pause_game).tooltip_text = t("Pauza","Pause")
+		label(ui,t("WYNIK","SCORE"),13,Vector2(38,70),Vector2(300,25),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
+		score_label = label(ui,str(model.score),48,Vector2(34,91),Vector2(340,59),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
+		label(ui,t("REKORD","BEST"),13,Vector2(408,69),Vector2(164,25),MUTED)
+		label(ui,str(int(Store.data.best[model.mode])),27,Vector2(408,98),Vector2(164,43),PURPLE,true)
+		sub_label = label(ui,"",16,Vector2(36,151),Vector2(648,27),CYAN)
 	game_instruction = label(ui,t("Przeciągnij figurę. Puść na podświetlonych polach.","Drag a block. Release on the highlighted cells."),17,Vector2(36,855),Vector2(648,64),MUTED)
 	game_instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	game_instruction.visible = not Store.data.tutorial_done
 	notice.position = Vector2(36,855)
 	notice.size = Vector2(648,64)
-	if model.mode!="daily":
+	if model.mode=="campaign":
+		var hint: String = Campaign.definition(int(model.campaign.level)).hint[Store.data.settings.language]
+		label(ui,hint,19,Vector2(44,1134),Vector2(632,94),MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	elif model.mode!="daily":
 		hammer_button = boost_button(preload("res://assets/ui/hammer.svg"),int(Store.data.boosts.hammer),Rect2(42,1150,190,64),select_hammer,Store.data.boosts.hammer<1,t("Młotek 3×3","3×3 Hammer"))
 		boost_button(preload("res://assets/ui/shuffle.svg"),int(Store.data.boosts.shuffle),Rect2(265,1150,190,64),use_shuffle,Store.data.boosts.shuffle<1,t("Zmiana figur","Shuffle pieces"))
 		button(ui,t("+ Pakiet","+ Pack"),Rect2(488,1150,190,64),func(): boosters(true),true).add_theme_font_size_override("font_size",19)
@@ -293,7 +314,10 @@ func boost_button(texture: Texture2D, count: int, rect: Rect2, action: Callable,
 func update_hud() -> void:
 	if screen != "game" or not is_instance_valid(score_label): return
 	score_label.text = str(model.score)
-	if model.mode == "time":
+	if model.mode=="campaign":
+		score_label.text += t(" pkt"," pts")
+		sub_label.text = Campaign.goals_text(model,Store.data.settings.language)+t("\nRuchy: %d","\nMoves: %d") % maxi(0,int(model.campaign.limit)-model.moves)
+	elif model.mode == "time":
 		var seconds := ceili(model.remaining)
 		sub_label.text = "%02d:%02d" % [seconds/60,seconds%60]+("  •  COMBO ×"+str(model.combo) if model.combo>1 else "")
 		sub_label.modulate = Color("ff738e") if seconds < 30 else WHITE
@@ -410,11 +434,16 @@ func apply_move(index: int, at: Vector2i) -> void:
 		toast("+"+str(result.points)+t(" • Linie: %d"," • Lines: %d") % result.lines+(" • COMBO ×"+str(model.combo) if model.combo>1 else "")+("  +"+str(result.seconds)+"s" if result.seconds>0 else ""))
 	update_hud()
 	checkpoint()
-	if model.mode == "daily" and model.score >= model.target: finish(true)
+	if model.mode=="campaign":
+		if Campaign.won(model): campaign_win()
+		elif Campaign.failed(model): campaign_failure()
+	elif model.mode == "daily" and model.score >= model.target: finish(true)
 	elif not model.has_moves(): no_moves()
 
 func checkpoint() -> void:
-	if model != null: Store.data.session = model.snapshot()
+	if model != null:
+		if model.mode=="campaign": Store.data.campaign.session = model.snapshot()
+		else: Store.data.session = model.snapshot()
 	Store.save()
 	if not Store.save_ok and notice != null: toast(t("Nie udało się zapisać. Sprawdź wolne miejsce.","Save failed. Check your free storage."))
 
@@ -425,6 +454,8 @@ func _process(delta: float) -> void:
 		if is_instance_valid(ad_state_label): ad_state_label.text = Ads.status_text()
 		if is_instance_valid(ad_detail_label): ad_detail_label.text = Ads.details_text()
 		if screen=="boosters" and is_instance_valid(rescue_ad_button): update_rescue_ad_button()
+		if screen=="campaign_rescue": update_campaign_reward_button()
+		if screen=="tester" and is_instance_valid(tester_report_label): tester_report_label.text = Store.tester_details()+"\n\n"+Ads.details_text()
 	if toast_time > 0:
 		toast_time -= delta
 		if toast_time <= 0:
@@ -464,6 +495,10 @@ func modal(title: String, body: String, actions: Array) -> void:
 	for i in actions.size(): button(overlay,actions[i][0],Rect2(76,y+182+i*92,568,70),actions[i][1],i==0)
 
 func finish(success := false) -> void:
+	if model.mode=="campaign":
+		if Campaign.won(model): campaign_win()
+		else: campaign_failure()
+		return
 	if model.ended: return
 	cancel_drag()
 	model.ended = true
@@ -481,6 +516,9 @@ func finish(success := false) -> void:
 	result_screen()
 
 func result_screen() -> void:
+	if model.mode=="campaign":
+		campaign_result()
+		return
 	change("result")
 	var success := model.mode=="daily" and model.score>=model.target
 	label(ui,t("WYZWANIE UKOŃCZONE","CHALLENGE COMPLETE") if success else t("TWÓJ WYNIK","YOUR SCORE"),20,Vector2(44,155),Vector2(632,50),CYAN,true)
@@ -488,7 +526,7 @@ func result_screen() -> void:
 	label(ui,t("punktów","points"),22,Vector2(44,391),Vector2(632,44),MUTED)
 	label(ui,t("Rekord: ","Best: ")+str(int(Store.data.best[model.mode])),26,Vector2(44,466),Vector2(632,48),PURPLE,true)
 	label(ui,"+"+str(result_reward)+" NEON COINS",20,Vector2(44,544),Vector2(632,44),CYAN)
-	label(ui,t("Ruchy: %d  •  Linie: %d","Moves: %d  •  Lines: %d") % [model.moves,model.lines],18,Vector2(48,590),Vector2(624,36),MUTED)
+	label(ui,t("Pieczątki Daily · %d z 5","Daily stamps · %d of 5") % mini(5,Store.daily_stamps()) if success else t("Ruchy: %d  •  Linie: %d","Moves: %d  •  Lines: %d") % [model.moves,model.lines],18,Vector2(48,590),Vector2(624,36),MUTED)
 	button(ui,t("Jeszcze raz","Play again"),Rect2(48,655,624,84),func():
 		Ads.between_games()
 		new_game(model.mode),true)
@@ -497,6 +535,9 @@ func result_screen() -> void:
 		button(ui,t("Reklama: druga szansa","Watch ad: second chance"),Rect2(60,761,600,78),revive_with_ad,false,not Ads.reward_available())
 		label(ui,t("Usuwa środkowe 4 rzędy. Raz na rozgrywkę.","Clears the middle 4 rows. Once per run."),16,Vector2(44,849),Vector2(632,44),MUTED)
 		if not Ads.reward_available(): label(ui,t("Reklama jest teraz niedostępna.","No ad is available right now."),16,Vector2(44,893),Vector2(632,36),MUTED)
+	if success and "tidal" in Store.data.themes:
+		theme_preview("tidal",Rect2(88,760,544,100))
+		button(ui,t("Użyj motywu TIDAL","Use TIDAL theme"),Rect2(60,885,600,66),func(): Store.purchase("tidal",-1); result_screen(),true)
 	button(ui,t("Menu główne","Main menu"),Rect2(48,984,624,78),menu)
 	var bonus: Dictionary = Store.data.result_bonus
 	if AppConfig.advertising_enabled() and not bonus.is_empty():
@@ -520,24 +561,20 @@ func daily_screen() -> void:
 	label(ui,str(daily.target)+t(" punktów"," points"),40,Vector2(70,293),Vector2(580,62),WHITE,true)
 	label(ui,t("Nagroda: 80 Neon Coins • raz dziennie","Reward: 80 Neon Coins • once per day"),18,Vector2(70,365),Vector2(580,44),MUTED)
 	button(ui,t("Ukończono ✓ — zagraj ponownie","Completed ✓ — play again") if Store.data.daily.get(Store.today(),false) else t("Podejmij wyzwanie","Accept challenge"),Rect2(44,470,632,80),func(): request_start("daily"),true)
-	var date := Time.get_date_dict_from_system()
-	label(ui,"%04d / %02d" % [date.year,date.month],26,Vector2(44,608),Vector2(632,50),WHITE,true)
-	var first := Time.get_datetime_dict_from_datetime_string("%04d-%02d-01T00:00:00" % [date.year,date.month],true)
-	var offset := (int(first.weekday)+6)%7
-	var days := 31
-	if int(date.month) in [4,6,9,11]: days = 30
-	elif int(date.month)==2: days = 29 if int(date.year)%4==0 and (int(date.year)%100!=0 or int(date.year)%400==0) else 28
-	var weekdays := ["P","W","Ś","C","P","S","N"] if Store.data.settings.language=="pl" else ["M","T","W","T","F","S","S"]
-	for i in 7: label(ui,weekdays[i],16,Vector2(50+i*89,675),Vector2(82,38),MUTED)
-	for d in range(1,days+1):
-		var index := offset+d-1
-		var x := 50+(index%7)*89
-		var y := 722+(index/7)*65
-		var completed: bool = Store.data.daily.get("%04d-%02d-%02d" % [date.year,date.month,d],false)
-		var p := panel(ui,Rect2(x,y,80,55))
-		if completed: p.add_theme_stylebox_override("panel",style(Color("16413c"),CYAN,12))
-		label(ui,str(d)+( " ✓" if completed else ""),18,Vector2(x,y),Vector2(80,55),CYAN if d==int(date.day) or completed else WHITE)
-	label(ui,t("Zadanie zależy od lokalnej daty urządzenia.","The challenge uses your device's local date."),16,Vector2(44,1140),Vector2(632,40),MUTED)
+	var stamps := Store.daily_stamps()
+	panel(ui,Rect2(44,595,632,450))
+	label(ui,t("PIECZĄTKI · %d z 5","STAMPS · %d of 5") % mini(5,stamps),29,Vector2(64,617),Vector2(592,52),CYAN,true)
+	label(ui,t("Pięć różnych ukończonych dni. Przerwy nie kasują postępu.","Five different completed days. Skipping a day keeps your progress."),18,Vector2(70,675),Vector2(580,70),MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for i in 5:
+		var stamp := panel(ui,Rect2(96+i*108,765,96,55))
+		stamp.add_theme_stylebox_override("panel",style(CYAN.darkened(.7) if i<stamps else Color("14283e"),CYAN if i<stamps else MUTED,15))
+		label(ui,"✓" if i<stamps else str(i+1),25,Vector2(96+i*108,765),Vector2(96,55),CYAN if i<stamps else MUTED,true)
+	theme_preview("tidal",Rect2(82,845,556,112))
+	label(ui,"TIDAL",22,Vector2(70,976),Vector2(580,40),CYAN,true)
+	if "tidal" in Store.data.themes:
+		button(ui,t("Użyj motywu TIDAL","Use TIDAL theme"),Rect2(44,1080,632,76),func(): Store.purchase("tidal",-1); daily_screen(),true)
+	else: label(ui,t("Nagroda kosmetyczna • każdy dzień liczy się raz","Cosmetic reward • each date counts once"),17,Vector2(44,1095),Vector2(632,50),MUTED)
+	label(ui,t("Daty z zegara urządzenia • zapis lokalny","Dates from device clock • local save"),15,Vector2(44,1190),Vector2(632,38),MUTED)
 
 func stats() -> void:
 	change("stats")
@@ -570,7 +607,8 @@ func shop() -> void:
 			shop(),false,selected)
 	label(ui,"◈ "+str(int(Store.data.coins))+" NEON COINS",16,Vector2(44,974),Vector2(632,30),MUTED)
 	button(ui,t("NEON PLUS  /  Galaxy + Nova","NEON PLUS  /  Galaxy + Nova"),Rect2(44,1010,632,76),premium_shop,true)
-	button(ui,t("PLASMA  /  dodatkowy motyw","PLASMA  /  extra theme"),Rect2(44,1110,632,64),lab)
+	button(ui,t("Motywy z gry • ION / TIDAL","Play rewards • ION / TIDAL"),Rect2(44,1100,632,58),earned_themes)
+	button(ui,"PLASMA",Rect2(44,1175,632,54),lab).add_theme_font_size_override("font_size",18)
 
 func shop_tabs(selected: String) -> void:
 	var tabs := [["themes",t("Motywy","Themes"),shop],["boosters",t("Pomocnicy","Boosters"),func(): boosters(false)],["premium","Premium",premium_shop]]
@@ -681,7 +719,7 @@ func settings() -> void:
 	button(ui,t("Prywatność i dane","Privacy & data"),Rect2(44,788,632,85),func():
 		info())
 	button(ui,t("Informacje i prywatność","About & privacy"),Rect2(44,900,632,85),info)
-	if not AppConfig.production(): button(ui,t("Reklamy testowe — status","Test ads — status"),Rect2(44,1010,632,60),ad_status)
+	button(ui,t("Diagnostyka testera","Tester diagnostics"),Rect2(44,1010,632,60),tester_screen)
 	label(ui,"NEON BLOCK MASTER  /  2.0.0",16,Vector2(44,1090),Vector2(632,45),MUTED)
 
 func info() -> void:
@@ -701,8 +739,8 @@ func info() -> void:
 	content.add_theme_font_override("font",regular)
 	content.add_theme_font_size_override("font_size",21)
 	content.add_theme_color_override("font_color",WHITE)
-	content.text = t("JAK GRAĆ\n\nPrzeciągnij jedną z trzech figur na planszę 8 × 8. Figura unosi się nad palcem, aby podgląd był widoczny. Zielony podgląd oznacza poprawne miejsce, czerwony — kolizję. Nie można obracać figur.\n\nWypełnij cały rząd lub kolumnę, aby zwolnić miejsce. Pełne linie znikają jednocześnie. Nowe trzy figury otrzymasz po wykorzystaniu całej ręki. Gra kończy się, gdy żadna figura nie pasuje.\n\nPUNKTY I COMBO\n\n10 punktów za kwadrat, 100 za linię, 75 za każdą dodatkową linię w ruchu. Kolejne ruchy z kasowaniem linii dodają combo: +50 za każdy poziom powyżej pierwszego. Ruch bez linii zeruje combo.\n\nTIME ATTACK\n\n180 sekund aktywnej gry. Co najmniej dwie linie w jednym ruchu dodają po 3 sekundy za linię, maksymalnie 15. Pauza i tło zatrzymują zegar.\n\nNEON COINS\n\n15 monet za pierwszy start dnia, 10 za nowy rekord po grze, 80 za pierwsze ukończenie wyzwania dnia oraz pakiet pomocników za dobrowolną reklamę z nagrodą. Monety nie mają wartości pieniężnej.\n\nPRYWATNOŚĆ\n\nPostęp i ustawienia zapisują się wyłącznie lokalnie. Nie wymagamy konta, lokalizacji, kontaktów ani serwera. Usunięcie danych aplikacji usuwa zapis. Reklamy, jeśli SDK jest dostępne, obsługuje Google AdMob; zgody obsługuje Google UMP. Preferencje zgód zmienisz w Ustawieniach. Brak internetu nie blokuje gry.\n\nZakupy opcjonalne obsługuje Google Play. Neon Plus wyłącza reklamy automatyczne i odblokowuje Galaxy + Nova. Płatny pakiet daje 10 Młotków i 20 Zmian. Polityka HTML, licencje i instrukcje publikacji znajdują się w źródłach projektu.\n\n© 2026 Neon Block Master\nOryginalne grafiki i syntezowane audio.\nGodot Engine — MIT. DejaVu Fonts — licencja Bitstream Vera / Arev. Integracja AdMob — Poing Studios (MIT).",
-	"HOW TO PLAY\n\nDrag one of three blocks onto the 8 × 8 board. The block floats above your finger so you can see its preview. Green means a valid placement; red means a collision. Blocks cannot be rotated.\n\nFill an entire row or column to free space. All full lines clear simultaneously. Use all three blocks to get a fresh hand. The game ends when no remaining block fits.\n\nSCORE & COMBO\n\n10 points per square, 100 per line, and 75 per additional line in the same move. Consecutive line-clearing moves build a combo: +50 per level above the first. A move without a clear resets the combo.\n\nTIME ATTACK\n\n180 seconds of active play. Clear at least two lines in one move to gain 3 seconds per line, capped at 15. Pausing or backgrounding stops the clock.\n\nNEON COINS\n\n15 coins for the first launch each day, 10 for a new personal best at game end, 80 for the first daily completion with an optional rewarded-ad rescue pack. Coins have no cash value.\n\nPRIVACY\n\nProgress and settings stay on your device. No accounts, location, contacts or game servers are required. Clearing app data removes progress. Where the ad SDK is available, Google AdMob handles ads and Google UMP handles consent. Manage consent in Settings. Offline play always works.\n\nOptional purchases use Google Play. Neon Plus removes automatic ads and unlocks Galaxy + Nova. A paid pack grants 10 Hammers and 20 Shuffles. The HTML policy, licenses and publishing instructions are included in the project source.\n\n© 2026 Neon Block Master\nOriginal art and synthesized audio.\nGodot Engine — MIT. DejaVu Fonts — Bitstream Vera / Arev license. AdMob integration — Poing Studios (MIT).")
+	content.text = t("KAMPANIA\n\nPrzycisk Graj uruchamia kolejny poziom lub wznawia zapis. Osiągnij pokazane cele w limicie ruchów. Nowa próba jest zawsze bezpłatna. Raz na próbę możesz dobrowolnie obejrzeć gotową reklamę za pokazany wcześniej ratunek. Poziom 10 odblokowuje ION. Pięć różnych ukończonych dni Daily odblokowuje TIDAL; przerwy nie kasują pieczątek.\n\nJAK GRAĆ\n\nPrzeciągnij jedną z trzech figur na planszę 8 × 8. Figura unosi się nad palcem, aby podgląd był widoczny. Zielony podgląd oznacza poprawne miejsce, czerwony — kolizję. Nie można obracać figur.\n\nWypełnij cały rząd lub kolumnę, aby zwolnić miejsce. Pełne linie znikają jednocześnie. Nowe trzy figury otrzymasz po wykorzystaniu całej ręki. Gra kończy się, gdy żadna figura nie pasuje.\n\nPUNKTY I COMBO\n\n10 punktów za kwadrat, 100 za linię, 75 za każdą dodatkową linię w ruchu. Kolejne ruchy z kasowaniem linii dodają combo: +50 za każdy poziom powyżej pierwszego. Ruch bez linii zeruje combo.\n\nTIME ATTACK\n\n180 sekund aktywnej gry. Co najmniej dwie linie w jednym ruchu dodają po 3 sekundy za linię, maksymalnie 15. Pauza i tło zatrzymują zegar.\n\nNEON COINS\n\n15 monet za pierwszy start dnia, 10 za nowy rekord po grze, 80 za pierwsze ukończenie wyzwania dnia oraz pakiet pomocników za dobrowolną reklamę z nagrodą. Monety nie mają wartości pieniężnej.\n\nPRYWATNOŚĆ\n\nPostęp i ustawienia zapisują się wyłącznie lokalnie. Nie wymagamy konta, lokalizacji, kontaktów ani serwera. Usunięcie danych aplikacji usuwa zapis. Reklamy, jeśli SDK jest dostępne, obsługuje Google AdMob; zgody obsługuje Google UMP. Preferencje zgód zmienisz w Ustawieniach. Brak internetu nie blokuje gry.\n\nZakupy opcjonalne obsługuje Google Play. Neon Plus wyłącza reklamy automatyczne i odblokowuje Galaxy + Nova. Płatny pakiet daje 10 Młotków i 20 Zmian. Polityka HTML, licencje i instrukcje publikacji znajdują się w źródłach projektu.\n\n© 2026 Neon Block Master\nOryginalne grafiki i syntezowane audio.\nGodot Engine — MIT. DejaVu Fonts — licencja Bitstream Vera / Arev. Integracja AdMob — Poing Studios (MIT).",
+	"CAMPAIGN\n\nPlay starts the next level or resumes your save. Reach the shown goals within the move limit. Retrying is always free. Once per attempt, a ready optional ad can grant the rescue previewed on the board. Level 10 unlocks ION. Five different Daily completion dates unlock TIDAL; missed days keep your stamps.\n\nHOW TO PLAY\n\nDrag one of three blocks onto the 8 × 8 board. The block floats above your finger so you can see its preview. Green means a valid placement; red means a collision. Blocks cannot be rotated.\n\nFill an entire row or column to free space. All full lines clear simultaneously. Use all three blocks to get a fresh hand. The game ends when no remaining block fits.\n\nSCORE & COMBO\n\n10 points per square, 100 per line, and 75 per additional line in the same move. Consecutive line-clearing moves build a combo: +50 per level above the first. A move without a clear resets the combo.\n\nTIME ATTACK\n\n180 seconds of active play. Clear at least two lines in one move to gain 3 seconds per line, capped at 15. Pausing or backgrounding stops the clock.\n\nNEON COINS\n\n15 coins for the first launch each day, 10 for a new personal best at game end, 80 for the first daily completion with an optional rewarded-ad rescue pack. Coins have no cash value.\n\nPRIVACY\n\nProgress and settings stay on your device. No accounts, location, contacts or game servers are required. Clearing app data removes progress. Where the ad SDK is available, Google AdMob handles ads and Google UMP handles consent. Manage consent in Settings. Offline play always works.\n\nOptional purchases use Google Play. Neon Plus removes automatic ads and unlocks Galaxy + Nova. A paid pack grants 10 Hammers and 20 Shuffles. The HTML policy, licenses and publishing instructions are included in the project source.\n\n© 2026 Neon Block Master\nOriginal art and synthesized audio.\nGodot Engine — MIT. DejaVu Fonts — Bitstream Vera / Arev license. AdMob integration — Poing Studios (MIT).")
 	content.text += t("\n\nNEON LAB\nMotyw PLASMA: 240 monet lub trzy dobrowolne reklamy z nagrodą. Postęp nie wygasa. Po rozgrywce możesz obejrzeć reklamę, aby raz podwoić zdobyte w niej monety. Nowe POMOCNIKI: Młotek usuwa obszar 3×3, a Zmiana wymienia zestaw klocków. Jedna dobrowolna reklama daje 1 Młotek i 2 Zmiany; ten sam pakiet kupisz za 90 monet. Pakiet startowy jest gratis. Pomocniki są wyłączone w Daily.","\n\nNEON LAB\nPLASMA theme: 240 coins or three optional rewarded ads. Progress never expires. After a run, you can watch an ad to double the coins earned in that run once. BOOSTERS: Hammer clears a 3×3 area, Shuffle replaces your hand. One optional rewarded ad gives 1 Hammer and 2 Shuffles; the same pack costs 90 coins. A starter pack is free. Boosters are disabled in Daily.")
 	if AppConfig.production():
 		content.text = content.text.replace("Ta wersja używa identyfikatorów reklam testowych.","Ta wersja korzysta z Google AdMob.").replace("This build uses test ad IDs","This build uses Google AdMob")
@@ -714,7 +752,7 @@ func info() -> void:
 		content.text += t("Tryb: reklamy produkcyjne.\n","Mode: production ads.\n") if AppConfig.production() else t("Tryb: oficjalne reklamy testowe Google, bez przychodu.\n","Mode: official Google test ads, no revenue.\n")
 		content.text += AppConfig.data.get("publisher_name","")+"\n"+AppConfig.data.get("contact_email","")
 	scroll.add_child(content)
-	button(ui,t("Zagrajmy","Let's play"),Rect2(44,1080,306,80),modes,true)
+	button(ui,t("Zagrajmy","Let's play"),Rect2(44,1080,306,80),play_campaign,true)
 	button(ui,t("Licencje","Licenses"),Rect2(370,1080,306,80),licenses)
 
 func toast(text: String) -> void:
@@ -727,8 +765,13 @@ func _ads_changed() -> void:
 	elif screen == "result": result_screen()
 	elif screen == "lab": lab()
 	elif screen == "boosters": boosters(boost_return_game)
+	elif screen == "campaign_rescue": update_campaign_reward_button()
 
 func back() -> void:
+	if Ads.fullscreen: return
+	if screen in ["campaign_rescue","campaign_result"]:
+		menu()
+		return
 	if hammer_aim:
 		select_hammer()
 		return
@@ -872,7 +915,7 @@ func ad_status() -> void:
 		toast(t("Skopiowano szczegóły reklamy.","Ad details copied."))).add_theme_font_size_override("font_size",17)
 
 func select_hammer() -> void:
-	if screen!="game" or model.mode=="daily" or Store.data.boosts.hammer<1: return
+	if screen!="game" or model.mode in ["daily","campaign"] or Store.data.boosts.hammer<1: return
 	cancel_drag()
 	hammer_aim = not hammer_aim
 	if is_instance_valid(hammer_button):
@@ -886,7 +929,7 @@ func select_hammer() -> void:
 	toast_time = 0
 
 func use_hammer(cell: Vector2i) -> void:
-	if screen!="game" or model.mode=="daily" or Store.data.boosts.hammer<1: return
+	if screen!="game" or model.mode in ["daily","campaign"] or Store.data.boosts.hammer<1: return
 	var before := model.snapshot()
 	var cleared := model.hammer(cell)
 	if cleared.is_empty():
@@ -903,7 +946,7 @@ func use_hammer(cell: Vector2i) -> void:
 	toast(t("Młotek: usunięto %d pól!","Hammer: cleared %d cells!") % cleared.size())
 
 func use_shuffle() -> void:
-	if screen!="game" or model.mode=="daily" or Store.data.boosts.shuffle<1: return
+	if screen!="game" or model.mode in ["daily","campaign"] or Store.data.boosts.shuffle<1: return
 	var before := model.snapshot()
 	if not model.shuffle_hand(): return
 	if not Store.spend_boost("shuffle",model.snapshot()):
@@ -959,7 +1002,7 @@ func boosters(in_game := false) -> void:
 			boosters(boost_return_game)
 			toast(t("+1 Młotek i +2 Zmiany","+1 Hammer and +2 Shuffles"))
 		else: toast(t("Potrzebujesz 90 monet lub miejsca w plecaku.","You need 90 coins and inventory space.")),false,Store.data.coins<90 or not Store.can_add_rescue_pack())
-	label(ui,t("Classic i Time Attack • w Daily bez pomocników","Classic and Time Attack • Daily has no boosters"),16,Vector2(36,1006),Vector2(648,40),MUTED)
+	label(ui,t("Pakiet działa w Classic i Time Attack","This pack works in Classic and Time Attack"),16,Vector2(36,1006),Vector2(648,40),MUTED)
 	button(ui,t("Wróć do gry","Back to game") if in_game else t("Zagraj","Play"),Rect2(36,1080,648,72),func():
 		if boost_return_game: game_screen()
 		else: modes())
@@ -996,6 +1039,9 @@ func reward_rescue_pack() -> void:
 		else: toast(t("Nie udało się zapisać nagrody. Sprawdź miejsce w pamięci.","Could not save reward. Check available storage.")))
 
 func no_moves() -> void:
+	if model.mode=="campaign":
+		campaign_failure()
+		return
 	if model.mode=="daily" or (model.mode=="time" and model.remaining<=0):
 		finish()
 		return
@@ -1010,3 +1056,173 @@ func no_moves() -> void:
 	actions.append([t("Zobacz pakiet ratunkowy","View the rescue pack"),func(): boosters(true)])
 	actions.append([t("Zakończ rozgrywkę","Finish this run"),func(): finish()])
 	modal(t("Brak miejsca? Możesz się uratować.","No room? You can still recover."),t("Młotek usuwa obszar 3×3. Zmiana daje nowy zestaw figur.","Hammer clears a 3×3 area. Shuffle gives you fresh blocks."),actions)
+
+func theme_preview(id: String, rect: Rect2) -> Control:
+	var preview = preload("res://scripts/theme_preview.gd").new()
+	preview.theme_id = id
+	preview.position = rect.position
+	preview.size = rect.size
+	ui.add_child(preview)
+	return preview
+
+func next_campaign_level() -> int:
+	var saved: Dictionary = Store.data.campaign.session
+	if not saved.is_empty() and not saved.get("ended",true): return int(saved.campaign.level)
+	return int(Store.data.campaign.next)
+
+func play_campaign() -> void:
+	var saved: Dictionary = Store.data.campaign.session
+	if not saved.is_empty() and not saved.get("ended",true):
+		model = Board.restore(saved)
+		if model!=null:
+			if Campaign.won(model):
+				game_screen()
+				campaign_win()
+			elif model.campaign.failed: campaign_rescue_screen()
+			else: game_screen()
+			return
+	start_campaign(int(Store.data.campaign.next))
+
+func start_campaign(id: int) -> void:
+	if Campaign.definition(id).is_empty(): return
+	model = Board.new()
+	Campaign.begin(model,id)
+	Store.count_level(id,"starts")
+	checkpoint()
+	game_screen()
+
+func campaign_win() -> void:
+	cancel_drag()
+	if Store.complete_campaign(model):
+		Sound.play("combo")
+		var won_attempt: String = model.campaign.attempt
+		await get_tree().create_timer(.36).timeout
+		if is_instance_valid(self) and model!=null and model.mode=="campaign" and model.campaign.attempt==won_attempt and screen=="game": campaign_result()
+	elif model.ended: campaign_result()
+	else: toast(t("Nie zapisano wyniku. Sprawdź wolne miejsce.","Result not saved. Check free storage."))
+
+func campaign_result() -> void:
+	change("campaign_result")
+	var id := int(model.campaign.level)
+	label(ui,t("POZIOM %d UKOŃCZONY!","LEVEL %d COMPLETE!") % id,34,Vector2(44,150),Vector2(632,70),CYAN,true)
+	label(ui,"✓",100,Vector2(44,260),Vector2(632,130),CYAN,true)
+	label(ui,Campaign.goals_text(model,Store.data.settings.language),20,Vector2(44,421),Vector2(632,100),WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(ui,t("Wynik %d · ruchy %d","Score %d · moves %d") % [model.score,model.moves],23,Vector2(44,535),Vector2(632,50),PURPLE,true)
+	if id<Campaign.levels().size():
+		label(ui,t("Następny: ","Next: ")+Campaign.definition(id+1).title[Store.data.settings.language],23,Vector2(44,668),Vector2(632,70),WHITE,true)
+		button(ui,t("Graj — poziom %d  →","Play — level %d  →") % (id+1),Rect2(44,785,632,90),func(): start_campaign(id+1),true)
+	else:
+		label(ui,t("ROZDZIAŁ UKOŃCZONY · ION ODBLOKOWANY","CHAPTER COMPLETE · ION UNLOCKED"),22,Vector2(44,610),Vector2(632,64),CYAN,true)
+		theme_preview("ion",Rect2(82,700,556,118))
+		button(ui,t("Użyj motywu ION","Use ION theme"),Rect2(44,858,632,78),func(): Store.purchase("ion",-1); campaign_result(),true)
+		button(ui,t("Powtórz rozdział","Replay chapter"),Rect2(44,964,632,72),func(): start_campaign(1))
+	button(ui,t("Menu główne","Main menu"),Rect2(44,1100,632,72),menu)
+
+func campaign_failure() -> void:
+	cancel_drag()
+	model.campaign.failed = true
+	if not model.campaign.rescue_used and not model.campaign.offered:
+		model.campaign.plan = Campaign.rescue_plan(model)
+		model.campaign.offered = true
+		Store.count_rescue("offers")
+	checkpoint()
+	campaign_rescue_screen()
+
+func campaign_rescue_screen() -> void:
+	change("campaign_rescue")
+	var c: Dictionary = model.campaign
+	label(ui,t("POZIOM %d · JESZCZE JEDNA PRÓBA?","LEVEL %d · TRY AGAIN?") % int(c.level),27,Vector2(36,35),Vector2(648,62),WHITE,true)
+	label(ui,Campaign.missing_text(model,Store.data.settings.language),21,Vector2(36,108),Vector2(648,95),CYAN,true).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Draw the actual current board, scaled only for this review screen.
+	var preview := View.new()
+	preview.model = model
+	preview.active = true
+	preview.show_tray = false
+	preview.position = Vector2(144,153)
+	preview.scale = Vector2.ONE*.6
+	preview.rescue_preview = c.plan if not c.rescue_used else {}
+	ui.add_child(preview)
+	label(ui,t("Ten sam wynik: %d","Same score: %d") % model.score,19,Vector2(36,665),Vector2(648,40),MUTED)
+	button(ui,t("Spróbuj ponownie — za darmo","Try again — free"),Rect2(44,720,632,82),func():
+		if not Ads.fullscreen: start_campaign(int(c.level)),true).add_theme_font_size_override("font_size",23)
+	if not c.rescue_used:
+		var text := t("Dostaniesz pasującą figurę (zielony obrys) i 3 dodatkowe ruchy. Plansza, cel i wynik zostają.","Get a fitting block (green outline) and 3 extra moves. Keep your board, goal and score.")
+		if not c.plan.clear.is_empty(): text = t("Ratunek usunie pomarańczowy obszar 3×3. Dostaniesz figurę i 3 ruchy. Cel i wynik zostają.","Rescue clears the orange 3×3 area and gives a block plus 3 moves. Keep your goal and score.")
+		label(ui,text,19,Vector2(44,828),Vector2(632,112),WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		campaign_reward_button = button(ui,"",Rect2(44,970,632,78),campaign_watch_ad)
+		campaign_reward_button.add_theme_font_size_override("font_size",19)
+		update_campaign_reward_button()
+		campaign_retry_button = button(ui,t("Ponów pobieranie","Retry loading"),Rect2(430,1060,246,60),func(): Ads.retry(); update_campaign_reward_button())
+		campaign_retry_button.add_theme_font_size_override("font_size",16)
+		ad_state_label = label(ui,Ads.status_text(),16,Vector2(44,1060),Vector2(360,68),MUTED)
+		ad_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		update_campaign_reward_button()
+	else:
+		label(ui,t("Ratunek w tej próbie został już wykorzystany. Nowa próba jest bezpłatna.","Rescue was already used in this attempt. A fresh attempt is free."),21,Vector2(44,865),Vector2(632,160),MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button(ui,t("Status reklam / diagnostyka","Ad status / diagnostics"),Rect2(44,1155,632,60),tester_screen).add_theme_font_size_override("font_size",18)
+
+func update_campaign_reward_button() -> void:
+	if not is_instance_valid(campaign_reward_button) or model==null or model.mode!="campaign" or model.campaign.rescue_used: return
+	campaign_reward_button.disabled = not Ads.reward_available()
+	campaign_reward_button.text = t("Obejrzyj reklamę i graj dalej","Watch an ad and continue") if Ads.reward_available() else (t("Ładowanie reklamy…","Loading an ad…") if Ads.reward_is_loading() else t("Reklama niedostępna","Ad unavailable"))
+	if Ads.reward_cooldown_seconds()>0: campaign_reward_button.text = t("Kolejna reklama za %d s","Next ad in %d s") % Ads.reward_cooldown_seconds()
+	if is_instance_valid(campaign_retry_button):
+		campaign_retry_button.visible = not Ads.reward_available()
+		campaign_retry_button.disabled = Ads.reward_is_loading() or Ads.fullscreen or Ads.reward_cooldown_seconds()>0
+	if is_instance_valid(ad_state_label): ad_state_label.text = Ads.status_text()
+
+func campaign_watch_ad() -> void:
+	if model==null or model.mode!="campaign" or not model.campaign.failed or model.campaign.rescue_used or not Ads.reward_available(): return
+	var attempt: String = model.campaign.attempt
+	Store.count_rescue("clicks")
+	if not Store.save(): return
+	campaign_ad_attempt = attempt
+	campaign_ad_shown = false
+	Ads.reward(func():
+		if Store.claim_campaign_rescue(attempt):
+			model = Board.restore(Store.data.campaign.session)
+			game_screen()
+			toast(t("Ratunek zapisany. Masz 3 dodatkowe ruchy!","Rescue saved. You have 3 extra moves!")))
+
+func _campaign_ad_presented() -> void:
+	if campaign_ad_attempt.is_empty() or campaign_ad_shown: return
+	var saved: Dictionary = Store.data.campaign.session
+	if not saved.is_empty() and saved.campaign.attempt==campaign_ad_attempt and saved.campaign.failed:
+		campaign_ad_shown = true
+		Store.count_rescue("shown")
+		Store.save()
+
+func earned_themes() -> void:
+	change("earned_themes")
+	header(t("Motywy zdobyte w grze","Themes earned by playing"))
+	for i in 2:
+		var id: String = ["ion","tidal"][i]
+		var y := 220+i*440
+		panel(ui,Rect2(44,y,632,400))
+		label(ui,id.to_upper(),32,Vector2(70,y+25),Vector2(580,50),CYAN,true)
+		theme_preview(id,Rect2(84,y+100,552,120))
+		var owned: bool = id in Store.data.themes
+		label(ui,t("Ukończ poziom 10","Complete level 10") if id=="ion" else t("Daily · %d z 5 różnych dni","Daily · %d of 5 different days") % mini(5,Store.daily_stamps()),20,Vector2(70,y+230),Vector2(580,48),MUTED)
+		button(ui,t("Użyj motywu","Use theme") if owned else t("Jeszcze nieodblokowany","Not unlocked yet"),Rect2(70,y+300,580,68),func(): Store.purchase(id,-1); earned_themes(),owned,not owned)
+
+func tester_screen() -> void:
+	change("tester")
+	header(t("Diagnostyka testera","Tester diagnostics"))
+	label(ui,t("Liczniki lokalne od aktualizacji kampanii.
+Ten zapis urządzenia • bez serwera i wysyłania danych.","Local counters since the campaign update.
+This device save • no server or data uploads."),18,Vector2(44,155),Vector2(632,100),CYAN).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(44,275)
+	scroll.size = Vector2(632,600)
+	ui.add_child(scroll)
+	var details := label(scroll,Store.tester_details()+"\n\n"+Ads.details_text(),17,Vector2.ZERO,Vector2(600,600),WHITE,false,HORIZONTAL_ALIGNMENT_LEFT)
+	tester_report_label = details
+	details.clip_text = false
+	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.custom_minimum_size.x = 600
+	details.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	button(ui,t("Ponów pobieranie reklamy","Retry loading ad"),Rect2(44,910,632,70),func(): Ads.retry(); tester_screen()).add_theme_font_size_override("font_size",20)
+	button(ui,t("Kopiuj szczegóły","Copy details"),Rect2(44,1000,632,70),func(): DisplayServer.clipboard_set(Store.tester_details()+"\n\n"+Ads.details_text()); toast(t("Skopiowano raport.","Report copied.")))
+	button(ui,t("Wróć do poziomu","Back to level"),Rect2(44,1100,632,70),func():
+		if model!=null and model.mode=="campaign" and model.campaign.failed: campaign_rescue_screen()
+		else: menu())

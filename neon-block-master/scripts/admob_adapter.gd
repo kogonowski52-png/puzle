@@ -2,6 +2,7 @@ extends Node
 ## Classic Google Mobile Ads 24.9.0 / Poing 4.3.1. No mocked impressions.
 signal changed
 signal visibility(active: bool)
+signal reward_presented
 signal reward_failed
 var rewarded: RewardedAd
 var interstitial: InterstitialAd
@@ -306,6 +307,12 @@ func show_reward(callback: Callable) -> void:
 		ad.destroy()
 		visibility.emit(false)
 		load_rewarded()
+	var presented := {"value":false}
+	full.on_ad_showed_full_screen_content = func():
+		if presented.value: return
+		presented.value = true
+		record("SDK potwierdziło wyświetlenie reklamy","rewarded_presented")
+		reward_presented.emit()
 	full.on_ad_dismissed_full_screen_content = cleanup
 	full.on_ad_failed_to_show_full_screen_content = func(error):
 		state.failed = true

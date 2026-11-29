@@ -8,4 +8,6 @@ XDG_DATA_HOME="$test_data" timeout 180s godot --headless --path . --script tests
 XDG_DATA_HOME="$test_data/billing" timeout 60s godot --headless --path . --script tests/billing.gd
 XDG_DATA_HOME="$test_data/interaction" timeout 60s godot --headless --path . --script tests/interaction.gd
 XDG_DATA_HOME="$test_data/v2" timeout 90s godot --headless --path . --script tests/v2.gd
+XDG_DATA_HOME="$test_data/campaign" timeout 90s godot --headless --path . --script tests/campaign.gd
+XDG_DATA_HOME="$test_data/campaign_ads" timeout 90s godot --headless --path . --script tests/campaign_ads.gd
 python3 -m unittest discover -s tests -p 'test_*.py'

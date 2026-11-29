@@ -36,7 +36,7 @@ func run() -> void:
 	var store=root.get_node("Store")
 	store.data.session={}
 	main.menu()
-	await click(Vector2(360,584))
+	await click(Vector2(360,685))
 	check(main.screen=="modes","real menu button opens mode selection")
 	await click(Vector2(360,398))
 	check(main.screen=="game" and main.model.mode=="classic","real Classic button starts game")

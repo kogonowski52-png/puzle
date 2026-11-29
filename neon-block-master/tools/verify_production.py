@@ -31,6 +31,18 @@ def inspect(bundle, config, bundletool, candidate=False):
             if len(configs) != 1:
                 raise ValueError('AAB must contain exactly one app config')
             actual = json.loads(archive.read(configs[0]))
+            resource_root = configs[0].removesuffix('assets/app_config.json')
+            chapter_index = json.loads(archive.read(resource_root+'assets/campaign/index.json'))
+            campaign_levels = []
+            for chapter_path in chapter_index['chapters']:
+                if not chapter_path.startswith('res://assets/campaign/'):
+                    raise ValueError('Campaign chapter must be bundled locally')
+                chapter = json.loads(archive.read(resource_root+chapter_path.removeprefix('res://')))
+                campaign_levels.extend(chapter['levels'])
+            if [int(level['id']) for level in campaign_levels] != list(range(1,len(campaign_levels)+1)) or len(campaign_levels)<10:
+                raise ValueError('Complete ordered campaign chapter missing from AAB')
+            if any(not level.get('solution') or not level.get('pieces') or not level.get('goals') for level in campaign_levels):
+                raise ValueError('Campaign requires authored goals, pieces and reference solutions')
             billing_entries = [n for n in names if n.endswith('/assets/billing_config.json')]
             if len(billing_entries)!=1: raise ValueError('Missing billing configuration')
             billing = json.loads(archive.read(billing_entries[0]))
@@ -128,7 +140,7 @@ def inspect(bundle, config, bundletool, candidate=False):
                 'version_name': manifest.get(ANDROID + 'versionName'), 'mode': actual['mode'],
                 'admob': actual['admob'], 'signed': bool(signatures), 'debuggable': False,
                 'elf_alignment': libraries, 'artifact_checks_passed': True,
-                'billing_library': '8.0.0', 'billing_configured': billing_configured,
+                'campaign_levels': len(campaign_levels), 'billing_library': '8.0.0', 'billing_configured': billing_configured,
                 'billing_products': billing['products'], 'live_payments_verified': False,
                 'play_approval_verified': False, 'device_ad_serving_verified': False}
 

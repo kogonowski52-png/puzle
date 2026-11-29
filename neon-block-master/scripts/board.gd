@@ -1,6 +1,7 @@
 class_name PuzzleBoard
 extends RefCounted
 ## Pure deterministic rules. Cell values are palette indices (0 means empty).
+const Campaign = preload("res://scripts/campaign.gd")
 const SIZE := 8
 const SHAPES := [
 	[[0,0]], [[0,0],[1,0]], [[0,0],[1,0],[2,0]],
@@ -22,6 +23,7 @@ var day := ""
 var target := 1600
 var ended := false
 var revived := false
+var campaign: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 
 func _init() -> void:
@@ -66,6 +68,9 @@ func has_moves() -> bool:
 	return false
 
 func deal() -> void:
+	if mode=="campaign":
+		Campaign.deal(self)
+		return
 	hand.clear()
 	for i in 3:
 		var shape: Array = SHAPES[rng.randi_range(0, SHAPES.size()-1)].duplicate(true)
@@ -85,6 +90,7 @@ func deal() -> void:
 			hand[0].shape = candidates[rng.randi_range(0,candidates.size()-1)].duplicate(true)
 
 func place(index: int, at: Vector2i) -> Dictionary:
+	if mode=="campaign" and (campaign.failed or Campaign.won(self)): return {}
 	if ended or index < 0 or index >= hand.size() or hand[index].is_empty(): return {}
 	var piece: Dictionary = hand[index]
 	if not can_place(piece.shape, at): return {}
@@ -124,10 +130,12 @@ func place(index: int, at: Vector2i) -> Dictionary:
 		remaining += seconds
 	hand[index] = {}
 	if hand.all(func(p): return p.is_empty()): deal()
-	return {"points":points,"lines":count,"cleared":cleared,"seconds":seconds,"placed":placed,"rows":rows,"columns":columns}
+	var result := {"points":points,"lines":count,"cleared":cleared,"seconds":seconds,"placed":placed,"rows":rows,"columns":columns}
+	if mode=="campaign": Campaign.progress(self,result)
+	return result
 
 func revive() -> bool:
-	if revived or mode == "daily" or (mode == "time" and remaining <= 0): return false
+	if revived or mode in ["daily","campaign"] or (mode == "time" and remaining <= 0): return false
 	revived = true
 	ended = false
 	# Explicit reward: clear the central four rows, then deal a new hand.
@@ -137,12 +145,12 @@ func revive() -> bool:
 	return true
 
 func shuffle_hand() -> bool:
-	if ended or mode == "daily" or cells.all(func(v): return v != 0): return false
+	if ended or mode in ["daily","campaign"] or cells.all(func(v): return v != 0): return false
 	deal()
 	return true
 
 func hammer(at: Vector2i) -> Array:
-	if ended or mode == "daily" or at.x < 0 or at.y < 0 or at.x >= SIZE or at.y >= SIZE: return []
+	if ended or mode in ["daily","campaign"] or at.x < 0 or at.y < 0 or at.x >= SIZE or at.y >= SIZE: return []
 	var cleared: Array = []
 	for y in range(maxi(0,at.y-1),mini(SIZE,at.y+2)):
 		for x in range(maxi(0,at.x-1),mini(SIZE,at.x+2)):
@@ -154,7 +162,7 @@ func hammer(at: Vector2i) -> Array:
 func snapshot() -> Dictionary:
 	return {"cells":cells.duplicate(),"hand":hand.duplicate(true),"score":score,"combo":combo,
 		"moves":moves,"lines":lines,"mode":mode,"remaining":remaining,"day":day,"target":target,
-		"ended":ended,"revived":revived,"rng_state":str(rng.state),"rng_seed":str(rng.seed)}
+		"ended":ended,"revived":revived,"rng_state":str(rng.state),"rng_seed":str(rng.seed),"campaign":campaign.duplicate(true)}
 
 static func restore(data: Dictionary) -> PuzzleBoard:
 	if not data.get("cells") is Array or data.cells.size() != 64: return null
@@ -175,7 +183,8 @@ static func restore(data: Dictionary) -> PuzzleBoard:
 				if not (v is float or v is int) or v < 0 or v > 4 or int(v) != v: return null
 			if p in seen: return null
 			seen.append(p)
-	if not data.get("mode","") in ["classic","time","daily"]: return null
+	if not data.get("mode","") in ["classic","time","daily","campaign"]: return null
+	if data.mode=="campaign" and not Campaign.valid(data.get("campaign")): return null
 	for key in ["score","combo","moves","lines","target","remaining"]:
 		var v = data.get(key)
 		if not (v is int or v is float) or not is_finite(float(v)) or v < 0 or v > 1000000000: return null
@@ -195,6 +204,8 @@ static func restore(data: Dictionary) -> PuzzleBoard:
 			point[0] = int(point[0])
 			point[1] = int(point[1])
 	for key in ["score","combo","moves","lines","target"]: b.set(key, int(data[key]))
+	b.campaign = data.get("campaign",{}).duplicate(true)
+	if data.mode=="campaign": Campaign.canonicalize(b.campaign)
 	b.mode = data.mode
 	b.remaining = float(data.remaining)
 	b.day = data.day

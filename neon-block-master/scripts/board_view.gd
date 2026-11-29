@@ -8,6 +8,7 @@ const TRAY_Y := 938.0
 const TRAY_HEIGHT := 170.0
 var model: PuzzleBoard
 var active := false
+var show_tray := true
 var drag := -1
 var pointer := Vector2.ZERO
 var anchor := Vector2i.ZERO
@@ -18,11 +19,14 @@ var styles: Dictionary = {}
 var hammer_preview := Vector2i(-1,-1)
 var landings: Array = []
 var line_waves: Array = []
+var rescue_preview: Dictionary = {}
 const PALETTES := {
 	"neon":[Color("51d9ff"),Color("b18aff"),Color("ff73b9"),Color("38e4d0"),Color("9be76b")],
 	"aurora":[Color("74f8d2"),Color("66c2ff"),Color("a7f58d"),Color("d1bbff"),Color("67e5b8")],
 	"sunset":[Color("ffb26f"),Color("ff768f"),Color("d896ff"),Color("ffe392"),Color("fe83cf")],
 	"plasma":[Color("ffe176"),Color("88aaff"),Color("ff77dd"),Color("6dfff1"),Color("c1ff85")],
+	"ion":[Color("ffb64e"),Color("ff6e96"),Color("ae88ff"),Color("63e6fa"),Color("ffe879")],
+	"tidal":[Color("52f5d0"),Color("64c9ff"),Color("919cff"),Color("b2f8ee"),Color("6fe7a2")],
 	"cyber_galaxy":[Color("b59bff"),Color("52eeff"),Color("ff88dc"),Color("8bafff"),Color("d8c0ff")]}
 
 func _ready() -> void:
@@ -108,6 +112,7 @@ func reset_effects() -> void:
 	line_waves.clear()
 	particles.clear()
 	flash = 0
+	rescue_preview = {}
 	queue_redraw()
 
 func burst(cleared: Array, rows: Array = [], columns: Array = []) -> void:
@@ -135,6 +140,18 @@ func _draw() -> void:
 		for x in 8:
 			var value := int(model.cells[y*8+x])
 			block(Rect2(ORIGIN+Vector2(x,y)*CELL+Vector2(4,4),Vector2.ONE*(CELL-8)),palette()[maxi(0,value-1)],value>0)
+	if model.mode=="campaign":
+		for point in model.campaign.markers:
+			var center := ORIGIN+(Vector2(point[0],point[1])+Vector2(.5,.5))*CELL
+			draw_circle(center,11,Color("fff1af"),false,2,true)
+			draw_line(center-Vector2(15,0),center+Vector2(15,0),Color("fff1af"),2,true)
+			draw_line(center-Vector2(0,15),center+Vector2(0,15),Color("fff1af"),2,true)
+	if not rescue_preview.is_empty():
+		for point in rescue_preview.clear:
+			draw_rect(Rect2(ORIGIN+Vector2(point[0],point[1])*CELL+Vector2(3,3),Vector2.ONE*(CELL-6)),Color(1,.55,.25,.6),true)
+		for point in rescue_preview.shape:
+			var at := Vector2(point[0]+rescue_preview.at[0],point[1]+rescue_preview.at[1])
+			draw_rect(Rect2(ORIGIN+at*CELL+Vector2(4,4),Vector2.ONE*(CELL-8)),Color("71f6a1"),false,4,true)
 	if hammer_preview.x>=0 and hammer_preview.y>=0:
 		for y in range(maxi(0,hammer_preview.y-1),mini(8,hammer_preview.y+2)):
 			for x in range(maxi(0,hammer_preview.x-1),mini(8,hammer_preview.x+2)):
@@ -148,7 +165,7 @@ func _draw() -> void:
 				var preview_rect := Rect2(ORIGIN+Vector2(cell)*CELL+Vector2(4,4),Vector2.ONE*(CELL-8))
 				draw_rect(preview_rect,Color(color,.16),true)
 				draw_rect(preview_rect,Color(color,.9),false,3,true)
-	for i in 3:
+	for i in (3 if show_tray else 0):
 		var slot := StyleBoxFlat.new()
 		slot.bg_color = Color("102039")
 		slot.border_color = Color("233d59")

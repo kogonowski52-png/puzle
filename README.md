@@ -1,3 +1,30 @@
+# Neon Block Master 2.0.3 / kod 16 — reklamy także po porażce
+
+**[Pobierz APK testowy](neon-block-master-2.0.3-auto-retry-test.apk)** → Download raw. Oddzielny pakiet `com.neonblockmaster.puzzle.preview`, aktualizacja „2 Test”, osobny zapis. Nie odinstalowuj gry Play. Oficjalne jednostki testowe Google; zakupy wyłączone w APK preview.
+
+Nowe progi: **2 zakończone próby i 120 sekund aktywnej gry**. Działa przy „Zagraj ponownie” po porażce kampanii, „Dalej” po wygranej oraz restarcie Classic/Time Attack. Dwie porażki tego samego poziomu są liczone oddzielnie. Kontynuacja rewarded wznawia tę samą partię, bez automatycznej. Brak gotowej reklamy lub błąd show → natychmiastowa nowa plansza, bez resetu progów i bez spóźnionej emisji. Neon Plus i samouczek bez automatycznych. Limity 2/sesję i 4/dzień zachowane.
+
+Status reklam pokazuje osobno automatyczną/rewarded, partie, czas, gotowość i konkretny powód pominięcia. Wersja **2.0.3** jest w diagnostyce i pod „Kopiuj szczegóły”.
+
+- [AAB aktualizacji — paczka Windows do podpisania](neon-block-master-2.0.3-auto-retry-windows-signing.zip): rozpakuj → podpisz.cmd → dotychczasowy klucz → wynik/neon-block-master-2.0.3-play-signed.aab do testów wewnętrznych tej samej aplikacji `com.neonblockmaster.puzzle`. Klucza/hasła nie ma w paczce. Nie opublikowano niczego na produkcji Play.
+- [Źródła ZIP](neon-block-master-2.0.3-auto-retry-source.zip) · [gałąź](https://github.com/kogonowski52-png/puzle/tree/auto-retry-2.0.3) · [zmiany](https://github.com/kogonowski52-png/puzle/compare/monetization-2.0.2...auto-retry-2.0.3).
+- [Wynik prób i instrukcja telefonu](docs/AUTO-RETRY-2.0.3.md) · [raport JSON](neon-block-master-2.0.3-auto-retry-validation.json) · [logi testów](neon-block-master-2.0.3-auto-retry-test-evidence.zip) · [SHA-256](AUTO-RETRY-2.0.3-SHA256SUMS.txt).
+- [Prawdziwe zrzuty uruchomionej wersji](auto-retry-2.0.3-preview/README.md) · [zrzuty ZIP](neon-block-master-2.0.3-auto-retry-screenshots.zip).
+
+**Wynik:** przeszły testy kodu i uruchomionego interfejsu: dwie rzeczywiste porażki poziomu 4, 61+61 sekund w kontrolowanym zegarze, kliknięcia restartu, SDK showed/dismissed i dokładnie jedna nowa plansza. Sprawdzono także Classic/Time, brak cache, późniejsze pobranie, błąd show, progi/caps, zapis/zimny start i Neon Plus. 34 nowe sprawdzenia; pełne regresje przeszły także na skompilowanych zasobach końcowego AAB.
+
+**Faktycznej reklamy Google na Androidzie nie potwierdzono: ADB nie ma urządzeń, emulator i KVM są niedostępne.** Testy używają kontrolowanych callbacków rzeczywistego adaptera GDScript. Nie potwierdzają przychodu ani emisji produkcyjnej. Liczniki gry są lokalne dla zapisu urządzenia.
+
+Test telefonu: na poziomie 4 graj aktywnie łącznie ponad 120 s i po porażkach wybierz „Zagraj ponownie”. Jeśli reklamy nie będzie, **Ustawienia → Status reklam → Kopiuj szczegóły** i prześlij raport. Wcześniejsze ukończenia i wyświetlone rewarded wpływają na widoczne liczniki. Nie trzeba usuwać zapisów.
+
+Źródła: `e69998584e8ddc91776f17c518bb9e7533b5df64`.
+
+## Archiwum wcześniejszych wydań
+
+Poniższe progi i instrukcje odnoszą się do starszych wersji.
+
+---
+
 # Neon Block Master 2.0.2 / kod 15 — wspólna monetyzacja
 
 **[Pobierz APK testowy](neon-block-master-2.0.2-monetization-test.apk)** → Download raw. Instaluje się obok gry Play (`com.neonblockmaster.puzzle.preview`), aktualizuje „2 Test” i zachowuje jego zapis. Nie odinstalowuj gry sklepowej. Oficjalne jednostki testowe Google, zakupy wyłączone.

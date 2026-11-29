@@ -1,3 +1,30 @@
+# Neon Block Master 2.0.4 / kod 17 — 2 partie, bez czekania
+
+**[Pobierz APK testowy](neon-block-master-2.0.4-automatic-test.apk)** → Download raw. Oddzielny pakiet `com.neonblockmaster.puzzle.preview`, aktualizacja aplikacji „2 Test”, bez ruszania zapisów gry Play. Numer **2.0.4** w menu i diagnostyce. Oficjalne jednostki testowe Google; płatności w APK preview wyłączone.
+
+**Automatyczna po 2 zakończonych partiach, minimalny aktywny czas 0 sekund.** Limity **4 automatyczne na sesję i 8 dziennie**. Działa po „Zagraj ponownie” i „Dalej” w kampanii oraz restarcie Classic/Time Attack. Dwie porażki tego samego poziomu są liczone oddzielnie, każda próba tylko raz. Wyjątek obejmuje faktyczny samouczek, zamiast całych poziomów 1–3. Neon Plus wyłącza wszystkie automatyczne.
+
+Status pokazuje **„Próg czasu wyłączony”**, liczbę partii, gotowość AdMob, zużycie limitu sesji/dnia i dokładny ostatni powód pominięcia. Gotowa reklama jest pokazywana wyłącznie na wybranym przejściu. Brak cache lub błąd show oznacza natychmiastową planszę z zachowanym licznikiem; późniejsze pobranie niczego na niej nie otwiera. Pokazana rewarded zeruje licznik partii, lecz nie zużywa limitów automatycznych.
+
+- [Wynik prób i instrukcja telefonu](docs/AUTOMATIC-2.0.4.md) · [raport JSON](neon-block-master-2.0.4-automatic-validation.json) · [logi](neon-block-master-2.0.4-automatic-test-evidence.zip) · [SHA-256](AUTOMATIC-2.0.4-SHA256SUMS.txt).
+- [Prawdziwe zrzuty uruchomionego interfejsu](automatic-2.0.4-preview/README.md) · [zrzuty ZIP](neon-block-master-2.0.4-automatic-screenshots.zip).
+- [Źródła ZIP](neon-block-master-2.0.4-automatic-source.zip) · [gałąź](https://github.com/kogonowski52-png/puzle/tree/automatic-2.0.4) · [zmiany od 2.0.3](https://github.com/kogonowski52-png/puzle/compare/auto-retry-2.0.3...automatic-2.0.4).
+- [AAB do lokalnego podpisania — Windows](neon-block-master-2.0.4-automatic-windows-signing.zip): rozpakuj → podpisz.cmd → dotychczasowy klucz → wynik/neon-block-master-2.0.4-play-signed.aab do testów wewnętrznych tej samej aplikacji `com.neonblockmaster.puzzle`. Prywatnego klucza i hasła nie ma w paczce. Nie opublikowano niczego na produkcji Play.
+
+**Wynik logiki:** dwie szybkie porażki poziomu 4, pierwszy restart od razu, drugi uruchamia ścieżkę gotowej reklamy i zamknięcie uruchamia dokładnie jedną nową próbę. Sekwencja dwóch rzeczywistych kliknięć w interfejsie: **878 ms**, bez sztucznego dodawania minut. Przeszły testy braku reklamy, późniejszego cache, błędu show, Neon Plus, granic 0/60/120 s, 4/sesję i 8/dzień, osobnych budżetów rewarded oraz zwycięstw 1 → 2 → reklama → 3 po samouczku. 46 sprawdzeń przebiegu i 71 monetyzacji, pełne regresje oraz testy na skompilowanych zasobach finalnego AAB — bez błędów.
+
+**Faktycznej emisji Google na Androidzie nie potwierdzono:** ADB nie ma urządzeń; brak emulatora i KVM. Testy korzystają z kontrolowanych callbacków przez rzeczywisty adapter GDScript i nie potwierdzają przychodu. Liczniki gry są lokalne dla danego zapisu.
+
+Test telefonu: na poziomie 4 sprawdź gotowość automatic w Statusie reklam; przy liczniku 0 przegraj dwa razy szybko i za każdym razem kliknij „Zagraj ponownie”. Za drugim razem gotowa jednostka demonstracyjna powinna się otworzyć. Jeśli nie: **Ustawienia → Status reklam → Kopiuj szczegóły** i prześlij raport. Wcześniejsze partie i pokazane rewarded wpływają na widoczne liczniki.
+
+Źródła: `30c80fab0e47d9d3e95b7a26c455144a3ec95c52`.
+
+## Archiwum wcześniejszych wydań
+
+Poniższe progi 120/300 sekund i wcześniejsze limity dotyczą wyłącznie starych wersji.
+
+---
+
 # Neon Block Master 2.0.3 / kod 16 — reklamy także po porażce
 
 **[Pobierz APK testowy](neon-block-master-2.0.3-auto-retry-test.apk)** → Download raw. Oddzielny pakiet `com.neonblockmaster.puzzle.preview`, aktualizacja „2 Test”, osobny zapis. Nie odinstalowuj gry Play. Oficjalne jednostki testowe Google; zakupy wyłączone w APK preview.

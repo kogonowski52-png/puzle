@@ -1,0 +1,6 @@
+2d4062d36833b8c42a8d5d021f4cdfd1cb4b9544cf3cd7891fbe0ffedfafd7fb  neon-block-master-2.0.4-automatic-test.apk
+594c4b4c2393d308fe085af9650d9ac1026ae0437832249cbca5d8e758abd6d6  neon-block-master-2.0.4-automatic-windows-signing.zip
+0dbb64b0ea2c137de535b4bda0d50986d934ef44c515e16b6b6c5483d680aee8  neon-block-master-2.0.4-automatic-source.zip
+c9405077a423dd580d8f39d3999959eabdf01105cb1b4fe81c643eaf1a9d1d2e  neon-block-master-2.0.4-automatic-screenshots.zip
+1d81499f350fe360068d15e25b7d634ea4441b7f635ff664e4f1f2836a815285  neon-block-master-2.0.4-automatic-validation.json
+0c39fb07da0b3c9da7531fc3ea31d23035245e9b4f780fe0770bc2b053966a17  neon-block-master-2.0.4-automatic-test-evidence.zip

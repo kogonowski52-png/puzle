@@ -1,3 +1,24 @@
+# Neon Block Master 2.0.1 / kod 14 — restart z młotkiem
+
+**[Pobierz nowy APK testowy](neon-block-master-2.0.1-hammer-test.apk)** → Download raw. Pakiet `com.neonblockmaster.puzzle.preview`: instaluje się obok gry z Play i aktualizuje poprzedni „2 Test” bez utraty jego zapisu. Nie odinstalowuj gry sklepowej. Oficjalne jednostki testowe Google; zakupy wyłączone.
+
+Nowy ekran przegranej: „Poziom 4”, brakujący cel i „Twój wynik”. Darmowy restart jest stale dostępny. Widać jedną ofertę: kontynuację, a po jej wykorzystaniu **„▶ Zacznij z młotkiem 3×3”** z ikoną i etykietą „Reklama”. Earned rozpoczyna ten sam poziom od początku z jednym młotkiem przypisanym do próby. Zakupiony zapas pozostaje oddzielny. Zapis i potwierdzenie nagrody chronią przed drugim przyznaniem. Diagnostyka z osobnymi licznikami obu ofert jest w ustawieniach.
+
+- [Nowy ekran przegranej — zrzut](hammer-2.0.1-preview/01-failure-unavailable.png) · [gotowa oferta — kontrolowany test SDK](hammer-2.0.1-preview/02-failure-ready-fixture.png) · [pełna galeria](hammer-2.0.1-preview/README.md) · [zrzuty ZIP](neon-block-master-2.0.1-hammer-screenshots.zip).
+- [AAB aktualizacji — paczka Windows do podpisania](neon-block-master-2.0.1-hammer-windows-signing.zip) → rozpakuj → `podpisz.cmd` → istniejący klucz → `wynik/neon-block-master-2.0.1-play-signed.aab` do testów wewnętrznych tej samej gry. Produkcyjny pakiet `com.neonblockmaster.puzzle`, kod 14. Nie publikowano w Play.
+- [Źródła ZIP](neon-block-master-2.0.1-hammer-source.zip) · [gałąź](https://github.com/kogonowski52-png/puzle/tree/campaign-hammer-retry) · [zmiany](https://github.com/kogonowski52-png/puzle/compare/campaign-2.0...campaign-hammer-retry).
+- [Opis i test telefonu](docs/HAMMER-RETRY-2.0.1.md) · [raport](neon-block-master-2.0.1-hammer-validation.json) · [logi](neon-block-master-2.0.1-hammer-test-evidence.zip) · [SHA-256](HAMMER-2.0.1-SHA256SUMS.txt).
+
+**Sprawdzono poziom 4 w uruchomionym Godot:** porażka po kontynuacji → kontrolowany callback reklamy → nowa plansza → jeden młotek → dotyk obszaru 3×3. Przeszły także testy braku sieci, przerwania, darmowego restartu, duplikatów, nieaktualnej próby i zapisu. Zapasy zakupione przez gracza pozostały bez zmian. Testy przeszły też na zasobach finalnego AAB. **Prawdziwej emisji i nagrody Google na Androidzie nie potwierdzono — brak urządzenia.** Zrzuty stanów po kontrolowanych callbackach mają odpowiednie oznaczenie.
+
+Test telefonu: poziom 4 → przegraj → skorzystaj z kontynuacji → przegraj ponownie → „Zacznij z młotkiem 3×3” → obejrzyj do nagrody → Młotek ×1 → wskaż obszar. Zachowano 60 s przerwy między reklamami; darmowy restart działa od razu. Przy błędzie: **Menu → Ustawienia → Diagnostyka testera → Kopiuj szczegóły**.
+
+Źródła: `5ddb383fbb4d83d6d3c7d0492cb53f66f5327c3d`.
+
+Wcześniejsze wydania i instrukcje archiwalne poniżej:
+
+---
+
 # Neon Block Master 2.0 — kampania / kod wersji 13
 
 **Najpierw [pobierz APK kampanii do telefonu](neon-block-master-2.0-campaign-test.apk)** → Download raw. Instaluje się **obok** gry z Google Play: osobny pakiet `com.neonblockmaster.puzzle.preview`, osobny zapis, oficjalne reklamy testowe Google, płatności wyłączone. **Nie odinstalowuj wersji sklepowej i nie czyść jej danych.** Wcześniejszy APK „2 Test” można zaktualizować tym plikiem.

@@ -1,7 +1,8 @@
 7ecf044d1c551d82b5917b7951ffd56bdb90fda7c0b5b4bdfd35ade4e78b5109  CAMPAIGN-2.0-SHA256SUMS.txt
 bb2217ac7fa5b4f402ef6a68feb50639ca4f9ba7b455d6f33d5e6dd378670b36  DIAGNOSTIC-SHA256SUMS.txt
+66f19a4f2c9172d0c46c0281222cf666a14e8c86b907109acd42903db4a7496d  HAMMER-2.0.1-SHA256SUMS.txt
 9c15363190d874d6d99f375c86ca058fbc87c111786baae8991243ec16b14c59  INSTRUKCJA-SKLEPU-1.5.0.txt
-f8f11be37a1a36048b1f9eba4c30e7d040594fdcd1d2ee11a80e298bbba3eee3  README.md
+02ee9cfc172a84f4a9b3f1fe2c82dcd57b215f172d29db4cb82511ede44286ef  README.md
 622ca73fade054698af78538dc3bdbabd9e747315ba85b9df83ac489db12eb7e  SHOP-1.5.0-SHA256SUMS.txt
 eb4fdb03bfeaeb83d044e188d7ad38ae01c9069bcd8606e7e7eb9221b674ca67  UPDATE-2.0-SHA256SUMS.txt
 a507ef59a29686a2ffde8620abd3c86ef81a207f6a7ce3321054557d24a97d66  apk-1.4.2-validation.json
@@ -38,6 +39,7 @@ ab9aa6ebf313994c558dec4bd10bfcb8335dec2d5e79cf3a0714106b825d7e8f  docs/BOOSTERS-
 e5e05c91a29174b6cdef3394e90dcb34123cf8a9a14b832f8809bf31fec9b2f0  docs/DATA-SAFETY.md
 cb6160ef45f233f381550d71b3ed93db8975cb53992928d88cc986c6378dabdf  docs/DIAGNOSTICS.md
 fc472c48776a031fce156fd3bc0446b2433ce23ab506ac6d569537879ada0076  docs/FAMILY-EDITION.md
+beeb959a7b23a33cf1f4406a7793b54bd46e19af02825221aee63206d9d72742  docs/HAMMER-RETRY-2.0.1.md
 b145158301a3a0227f67f726855698783a49c1915c404dc323fd92f0aefadc59  docs/KOPIA-ZAPASOWA-1.4.2.txt
 2c22e693e91e4d6d90c10c2768a4293a56918f2f158b8f0c4579ddaa7219c995  docs/LICENSES.md
 c6652d4e9aebd55ad2be44fe72cf0dde05ec4f5b701d33926990ebb45383de1a  docs/PRODUCTION-PREP.md
@@ -50,6 +52,16 @@ d42fde237a2bcb9ea6fc2681ef07cfe7c9236ee449383f7f78ce60520fbd763d  docs/UPDATE-2.
 cb3f7c3bceaff5ed0ced815efcdaa6e798629dcdba3e5f77aa986ad8828b4667  docs/VALIDATION.md
 5e405b18f73fc66dd077553dd07b90a2d4d472765585d24c5b09cf8baecefa7b  docs/WEBVIEW-1.4.1.md
 7661606e013ecfc1e6810f80d79403141762decf9a1ddb2cd7cad9a5f4731dfc  docs/WINDOWS-PLAY.md
+f6db2a4836a468af34bd5b6d8f9302f7e38a577078173a6155c593e15dd2cbb2  hammer-2.0.1-preview/01-failure-unavailable.png
+335abb383cad9bd008148b62518a442bac8221f316b3c2fda9f3dd23e0d2c731  hammer-2.0.1-preview/02-failure-ready-fixture.png
+01ddf35a1e7483eb5e0b952312afa2d03db4ab8118759a578a8461a31943a150  hammer-2.0.1-preview/03-new-attempt-hammer.png
+4448655fc525f39a7a8cd759c6ed39dca5441e5a59eb1f6333c86e07c0183cc7  hammer-2.0.1-preview/04-hammer-aim.png
+8ea1371355fbe0fcab4d157c012dcf3e823cd9443a53409232f8d03b054ae278  hammer-2.0.1-preview/05-after-hammer.png
+405d8cd52908990c6cefcbf0bf7ea03ee2affb47b9526d37874aeb6cad57e13c  hammer-2.0.1-preview/README.md
+66a60ee0d4c9362c13ff84f02a6f610387c73819ea802bfa559a3fcae1cfb574  hammer-2.0.1-preview/layout-1080x2400.png
+9963b6517fc9ab25a771dd650caf1dce74c6190c0c3f2bcd4afdfa3500464d5e  hammer-2.0.1-preview/layout-1600x2560.png
+635caacd499219fff014c72175f1286ca27f44e8ed17ea814e479a5b13b48396  hammer-2.0.1-preview/layout-800x1280.png
+2321bd8f3179905ec90ce3bd5df22f59c7fb1eb9d9f556eaa771df47f0d7089e  hammer-2.0.1-preview/layout-en-failure.png
 0ebee04a03d7b7250ddc9f8dc7acc14e8e3d60703bd732757ffd6fe2c4012508  native-test-results.txt
 413e5a1df9c1aba97b710838b2f8d4444c9de195b11cbb21d4da486a4c49f236  neon-block-master-1.3.1.apk
 5700e011d56a4437a6861f90bb2bb73c8b6a7a2043893f9d3f56751d0c568936  neon-block-master-1.4.0.apk
@@ -75,6 +87,12 @@ bf16e07dfcc61bfa4a3b8b89f579ee8e698d7e68af601c95a8250e9050b6e6c3  neon-block-mas
 64fa4b0cefe010198fba895ef477b38b3ca7c9cba85ef833342bd0bc6aa1a062  neon-block-master-2.0-test.apk
 be9c2896e82ea2f18da37580f1ddbcb39ef4e1ec7f426be5344eba907de7a921  neon-block-master-2.0-validation.json
 cd34e04267da4e0b125c873e21df61ec3e42e8ca6aeb60626808546381217ea1  neon-block-master-2.0-windows-signing.zip
+cec5ff6950fc0fe60c118ee5068db77ef9327d92107cbbf81991d4ce2b45f40c  neon-block-master-2.0.1-hammer-screenshots.zip
+897d7b00779474bab4585173ff3f6cc7fc531bf39d423a3da4b9fe31a37ad115  neon-block-master-2.0.1-hammer-source.zip
+6627577cd77f41e7b4be699c43bfe4204576ea6514e136c9ff645cd3d19588c2  neon-block-master-2.0.1-hammer-test-evidence.zip
+0f0049358fdc03416181c13ed5dbedb67672c1dcbe99db5167b0c981b52b1f6e  neon-block-master-2.0.1-hammer-test.apk
+c4067f04214f5cc6d4ed8cfa64d29148fe112c6aa6aa287da5d7b65a2f4ec6d9  neon-block-master-2.0.1-hammer-validation.json
+5b63bb508275f09d8be6333d4054c5cf4475f8f0889731e5e21dfe4b61c7134a  neon-block-master-2.0.1-hammer-windows-signing.zip
 61ce1292c6b629336314ab25f23b9fc8faf5704ba24afcddef684c73bdfd0675  neon-block-master-debug.apk
 113503dd81a9d0f2f384d21c1cb0cbbe4c3beef4386100a3e2b5fff1f1333164  neon-block-master-diagnostic-source.zip
 c49b17f5453ef07f16e540bcf7d695544e1a78cceb33a4f8b171506081d3859a  neon-block-master-diagnostic.apk

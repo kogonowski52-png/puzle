@@ -1,0 +1,6 @@
+0f0049358fdc03416181c13ed5dbedb67672c1dcbe99db5167b0c981b52b1f6e  neon-block-master-2.0.1-hammer-test.apk
+5b63bb508275f09d8be6333d4054c5cf4475f8f0889731e5e21dfe4b61c7134a  neon-block-master-2.0.1-hammer-windows-signing.zip
+897d7b00779474bab4585173ff3f6cc7fc531bf39d423a3da4b9fe31a37ad115  neon-block-master-2.0.1-hammer-source.zip
+cec5ff6950fc0fe60c118ee5068db77ef9327d92107cbbf81991d4ce2b45f40c  neon-block-master-2.0.1-hammer-screenshots.zip
+c4067f04214f5cc6d4ed8cfa64d29148fe112c6aa6aa287da5d7b65a2f4ec6d9  neon-block-master-2.0.1-hammer-validation.json
+6627577cd77f41e7b4be699c43bfe4204576ea6514e136c9ff645cd3d19588c2  neon-block-master-2.0.1-hammer-test-evidence.zip

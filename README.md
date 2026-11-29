@@ -1,3 +1,24 @@
+# Neon Block Master 2.0 — kampania / kod wersji 13
+
+**Najpierw [pobierz APK kampanii do telefonu](neon-block-master-2.0-campaign-test.apk)** → Download raw. Instaluje się **obok** gry z Google Play: osobny pakiet `com.neonblockmaster.puzzle.preview`, osobny zapis, oficjalne reklamy testowe Google, płatności wyłączone. **Nie odinstalowuj wersji sklepowej i nie czyść jej danych.** Wcześniejszy APK „2 Test” można zaktualizować tym plikiem.
+
+Duży przycisk „Graj — poziom X”, 10 gotowych poziomów, cele na planszy, bezpłatna ponowna próba i konkretny ratunek za opcjonalną reklamę. ION za poziom 10; TIDAL za pięć różnych ukończonych Daily. Wszystkie poziomy mają rozwiązanie bez reklam i zakupów. Zachowano Neon Plus, monety, pomocniki i rekordy.
+
+- **[AAB aktualizacji — paczka Windows do podpisania](neon-block-master-2.0-campaign-windows-signing.zip)** → rozpakuj → `podpisz.cmd` → użyj dotychczasowego klucza → do testów wewnętrznych tej samej gry prześlij `wynik/neon-block-master-2.0.0-play-signed.aab`. Pakiet `com.neonblockmaster.puzzle`, wersja 2.0.0/code13. Nie wysyłaj pliku unsigned.
+- [Źródła ZIP](neon-block-master-2.0-campaign-source.zip) · [gałąź campaign-2.0](https://github.com/kogonowski52-png/puzle/tree/campaign-2.0) · [zmiany względem shop-1.5.0](https://github.com/kogonowski52-png/puzle/compare/shop-1.5.0...campaign-2.0).
+- [Prawdziwe zrzuty: start, przeciąganie, ratunek, odblokowanie motywu](campaign-2.0-preview/README.md) · [zrzuty ZIP](neon-block-master-2.0-campaign-screenshots.zip).
+- [Opis gry, poziomy i instrukcja telefonu](docs/CAMPAIGN-2.0.md) · [raport JSON](neon-block-master-2.0-campaign-validation.json) · [logi testów](neon-block-master-2.0-campaign-test-evidence.zip) · [sumy SHA-256](CAMPAIGN-2.0-SHA256SUMS.txt).
+
+**Potwierdzono:** ukończenie poziomów 1–10 w Godot 4.6.3 na Linuxie, rzeczywiste sterowanie pierwszego przebiegu, zapis/wznowienie, ratunek raz na próbę, pieczątki, zgodność starych zapisów i zawartość finalnych APK/AAB. Sprawdzono również zasoby wyjęte z finalnego AAB. **Nie potwierdzono:** uruchomienia na Androidzie, faktycznej reklamy Google i transakcji Play — brak telefonu lub emulatora z usługami Google. Nie publikowano gry na produkcji.
+
+**Test reklamy na telefonie:** Graj → poziom 1: dokończ dolny rząd → poziom 2: ułóż trzy figury poza przygotowaną kolumną → ratunek → poczekaj na aktywny przycisk reklamy (ewentualnie Ponów pobieranie) → obejrzyj do nagrody i zamknij. Oczekiwane: ta sama plansza/wynik, pasująca figura i 3 dodatkowe ruchy. **Ustawienia → Diagnostyka testera → Kopiuj szczegóły** (także przycisk na ekranie ratunku). Prześlij ten raport również przy błędzie. Liczniki obejmują tylko lokalny zapis i rozróżniają ofertę, kliknięcie, potwierdzenie wyświetlenia SDK i zapisaną nagrodę.
+
+Źródła: `9b0aaa3b407ecc75021cc9757825bd9f6ee35c5f`.
+
+Archiwalne pliki i instrukcje poprzednich wydań poniżej:
+
+---
+
 # Neon Block Master 2.0.0 / kod 12 — aktualizacja gry z Play
 
 **Najpierw [pobierz paczkę Windows z AAB do podpisania](neon-block-master-2.0-windows-signing.zip)** → Download raw → rozpakuj → `podpisz.cmd`. Użyj **dotychczasowego** klucza. Do testów wewnętrznych **tej samej gry** prześlij `wynik/neon-block-master-2.0.0-play-signed.aab`. Pakiet pozostaje `com.neonblockmaster.puzzle`; zapisy i zakupy są zachowane. Nie odinstalowuj gry z Play.

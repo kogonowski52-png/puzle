@@ -1,0 +1,6 @@
+bf16e07dfcc61bfa4a3b8b89f579ee8e698d7e68af601c95a8250e9050b6e6c3  neon-block-master-2.0-campaign-test.apk
+48c126a2291d6590b0eb7514fba9780ab900a2b6ddde6be2b863a299d9627d0d  neon-block-master-2.0-campaign-windows-signing.zip
+614b276990fac547256a4d8bec3272f43bfebba904e4a629803336920b8fb8ba  neon-block-master-2.0-campaign-source.zip
+365f14a656a7d5efd97058ebea1dc109834a8d39104b08ae90a28be075e09d7a  neon-block-master-2.0-campaign-screenshots.zip
+743fff96bf85302dce397393e06f719efdfc65c817cbd2968a03f7839533acae  neon-block-master-2.0-campaign-validation.json
+8185cd68f910d7e2200c3ae6b8f5a36b71042578963a66defbf39443ef72d26b  neon-block-master-2.0-campaign-test-evidence.zip

@@ -1,0 +1,7 @@
+8acaf4fefc7d06f595702d96bad15aff776f70b75093504406e32b78a7be6ff5  neon-block-master-2.1.0-tactics-test.apk
+ebdc41807092f2630dc51d7a45bf5361c5cb39e1efb33089850ed63b5be3a47d  neon-block-master-2.1.0-tactics-windows-signing.zip
+939810805bebff13cbf73eba209d98b5067c255a6e97375e982487db9b1983c9  neon-block-master-2.1.0-tactics-source.zip
+127a6053a8271033d51bd487bfb95f7b68f0e3f0bd5fbdd3174bd20459c318ab  neon-block-master-2.1.0-tactics-screenshots.zip
+f8976250c045b572adacd40323cbc6655394ac80a2288a89b0e38cba45c515f5  neon-block-master-2.1.0-tactics-validation.json
+4bb593639a8097f4c615fc6fae79b4e49133ac986ad07076bbec57e5c81f8aae  neon-block-master-2.1.0-tactics-test-evidence.zip
+b06ba4e407664f59dbf428fa7b4da8f7bfdfd03bcfbf86b1d0ff5e16a7939fb4  tactical-pack-icon-512.png

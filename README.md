@@ -1,3 +1,34 @@
+# Neon Block Master 2.1.0 / kod 18 — końcowy APK z boosterami
+
+**[Zainstaluj neon-block-master-2.1.0-tactics-test.apk](neon-block-master-2.1.0-tactics-test.apk)** → Download raw. Jeden końcowy APK: Obrót, Cofnij, panel, doładowania, sklep trzech produktów i zachowane automatyczne co 2 partie / 0 sekund / 4 na sesję / 8 dziennie. Osobny pakiet `com.neonblockmaster.puzzle.preview`; aktualizuje wcześniejsze „2 Test” bez ruszania zapisów gry Play. Oficjalne reklamy demonstracyjne Google. Płatności w osobnym APK wyłączone — sprawdzaj je przez Play po podpisaniu AAB.
+
+- **Obrót:** wybór figury, podgląd 90°, potwierdzenie; symetria/anulowanie bez kosztu. 1 darmowy obrót raz na zapis.
+- **Cofnij:** odtwarza planszę, figury, wynik/combo, cele i RNG, także po linii i dobraniu nowej tacki. Kampania/Classic przed rozliczeniem. Nie powiela monet, ukończeń ani zużytych przedmiotów.
+- **Boostery:** cztery przedmioty, jedna kontekstowa oferta, dokładnie 1 wybrany przedmiot po earned i osobna decyzja Użyj. Wspólny trwały limit 2 doładowań na próbę, także po cofnięciu i restarcie. Close/offline bez nagrody, pauza i wyciszenie podczas filmu.
+- **Sklep:** zachowane Neon Plus i `rescue_pack_10_20` (10/20). Nowy **`tactical_pack_5_3`** (5 obrotów + 3 cofnięcia), produkt zużywalny. Proponowana cena Console 4,99 zł; runtime pokazuje wyłącznie cenę Billing i ukrywa brakującą ofertę. Bramka rodzica i restore zachowane.
+
+[Pełna instrukcja, opis produktu i testy zakupów w wewnętrznej ścieżce Play](docs/TACTICS-2.1.0.md).
+
+- [Panel i sklep — rzeczywiste zrzuty](tactics-2.1.0-preview/README.md) · [zrzuty ZIP](neon-block-master-2.1.0-tactics-screenshots.zip).
+- [AAB aktualizacji i podpisywanie na Windows](neon-block-master-2.1.0-tactics-windows-signing.zip): rozpakuj → podpisz.cmd → istniejący klucz → wynik/neon-block-master-2.1.0-play-signed.aab do testów wewnętrznych gry `com.neonblockmaster.puzzle`. Nie publikowano produkcji Play, klucza/hasła nie ma w paczce.
+- [Ikona nowego produktu 512×512 PNG](tactical-pack-icon-512.png).
+- [Źródła ZIP](neon-block-master-2.1.0-tactics-source.zip) · [ta sama gałąź automatic-2.0.4](https://github.com/kogonowski52-png/puzle/tree/automatic-2.0.4) · [zmiany od 2.0.4](https://github.com/kogonowski52-png/puzle/compare/30c80fab0e47d9d3e95b7a26c455144a3ec95c52...automatic-2.0.4).
+- [Raport JSON](neon-block-master-2.1.0-tactics-validation.json) · [logi](neon-block-master-2.1.0-tactics-test-evidence.zip) · [SHA-256](TACTICS-2.1.0-SHA256SUMS.txt).
+
+**Wynik:** przeszły 76 sprawdzeń nowych mechanik/płatności, pełne regresje, 46 sprawdzeń automatycznych reklam oraz 14 sprawdzeń uruchomionego UI. Te same testy przeszły na skompilowanych skryptach końcowego AAB. Potwierdzono geometrię obrotu, cofanie linii/RNG/celów wszystkich 10 poziomów, brak powielania nagród, zapis i rollback, close/offline/duplicate earned, limit 2, przyznanie dokładnie 5/3 po restarcie, zachowanie 10/20, ukrycie niedostępnego zakupu i rodzica. Native Billing z trzecim produktem przebudowany przeciw rzeczywistym API; podpisy RSA również testowane.
+
+**Faktycznej emisji Google i płatności Play na Androidzie nie potwierdzono — brak urządzenia/emulatora.** Testy używają kontrolowanych callbacków SDK i katalogu Billing; ceny na oznaczonych kadrach są testowe. APK ma prawdziwe moduły Android i oficjalne jednostki demonstracyjne. Nie udajemy emisji ani transakcji produkcyjnej. Raporty są lokalne, bez serwera.
+
+W Play utwórz jednorazowy zużywalny produkt `tactical_pack_5_3`, nazwę **Pakiet taktyczny**, zwykłą opcję zakupu `standard` i propozycję 4,99 zł. Dokładny opis do wklejenia i kroki wewnętrznego testu/licencji są w instrukcji. Konta testera ścieżki i testera licencji powinny być tym samym kontem instalującym grę z Play.
+
+Źródła: `4ed50fcdd757859d61a36bbb2ce5ec2b2aba2d7d`.
+
+## Archiwum wcześniejszych wydań
+
+Poniższe instrukcje odnoszą się do starszych wersji.
+
+---
+
 # Neon Block Master 2.0.4 / kod 17 — 2 partie, bez czekania
 
 **[Pobierz APK testowy](neon-block-master-2.0.4-automatic-test.apk)** → Download raw. Oddzielny pakiet `com.neonblockmaster.puzzle.preview`, aktualizacja aplikacji „2 Test”, bez ruszania zapisów gry Play. Numer **2.0.4** w menu i diagnostyce. Oficjalne jednostki testowe Google; płatności w APK preview wyłączone.

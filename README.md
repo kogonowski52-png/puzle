@@ -1,3 +1,26 @@
+# Neon Block Master 2.0.2 / kod 15 — wspólna monetyzacja
+
+**[Pobierz APK testowy](neon-block-master-2.0.2-monetization-test.apk)** → Download raw. Instaluje się obok gry Play (`com.neonblockmaster.puzzle.preview`), aktualizuje „2 Test” i zachowuje jego zapis. Nie odinstalowuj gry sklepowej. Oficjalne jednostki testowe Google, zakupy wyłączone.
+
+Wspólne limity: **3 zakończone partie i 5 minut aktywnej gry**, maksymalnie **2 automatyczne na sesję i 4 dziennie**. Automatyczna przy Dalej po wygranej kampanii; poziomy 1–3 bez niej. Brak gotowej reklamy oznacza natychmiastowe przejście, bez spóźnionej emisji na planszy. Każda pokazana rewarded zeruje progi, Neon Plus wyłącza automatyczne. Daily: **+80 monet raz na datę po earned**, podstawowa nagroda offline. Własny młotek na porażce, ceny Play, rodzic i restore zachowane.
+
+- [AAB aktualizacji — Windows do podpisania](neon-block-master-2.0.2-monetization-windows-signing.zip) → rozpakuj → podpisz.cmd → dotychczasowy klucz → wynik/neon-block-master-2.0.2-play-signed.aab do testów wewnętrznych tej samej aplikacji `com.neonblockmaster.puzzle`.
+- [Źródła ZIP](neon-block-master-2.0.2-monetization-source.zip) · [gałąź](https://github.com/kogonowski52-png/puzle/tree/monetization-2.0.2) · [zmiany](https://github.com/kogonowski52-png/puzle/compare/campaign-hammer-retry...monetization-2.0.2).
+- [Krótki wynik prób i zakres danych lokalnych/globalnych](docs/MONETIZATION-2.0.2.md) · [raport JSON](neon-block-master-2.0.2-monetization-validation.json) · [logi](neon-block-master-2.0.2-monetization-test-evidence.zip) · [SHA-256](MONETIZATION-2.0.2-SHA256SUMS.txt).
+- [Prawdziwe zrzuty uruchomionego interfejsu](monetization-2.0.2-preview/README.md) · [zrzuty ZIP](neon-block-master-2.0.2-monetization-screenshots.zip).
+
+**Wynik:** testy kodu i uruchomionego interfejsu przeszły: limity, restart, brak gotowej reklamy, późniejsze pobranie, zamknięcie, Neon Plus, Daily dokładnie raz, młotek i przerwana płatność. Przeszły też na zasobach finalnego AAB. **Faktycznej emisji Google i płatności na Androidzie nie potwierdzono — brak urządzenia z usługami Google.** Zrzuty callbacków i zegara są oznaczone jako test.
+
+Raporty gry są **lokalne dla tego zapisu**. Nie dodano serwera analityki. AdMob właściciela może raportować globalne emisje/przychód według jednostek, lecz wspólna jednostka rewarded nie dzieli naszych kontekstów ratunek/młotek/Daily. Pierwszego ruchu po reklamie nie mierzymy globalnie. Rzeczywiste zamówienia są w Play Console, bez odczytu konta w tej pracy.
+
+Test telefonu: po co najmniej 3 wynikach i 5 minutach aktywnych plansz wybierz Dalej po wygranej kampanii 4+. Po Daily sprawdź +80 i jednorazowe odebranie po restarcie. Raport: Ustawienia → Diagnostyka testera → Kopiuj szczegóły. Prawdziwe zakupy i Neon Plus sprawdzaj z kontem testera licencji w wewnętrznym wydaniu Play.
+
+Źródła: `cb4bebadee9cf8340286fc9d3f1c6d89f4490c09`.
+
+Starsze wydania i instrukcje archiwalne poniżej:
+
+---
+
 # Neon Block Master 2.0.1 / kod 14 — restart z młotkiem
 
 **[Pobierz nowy APK testowy](neon-block-master-2.0.1-hammer-test.apk)** → Download raw. Pakiet `com.neonblockmaster.puzzle.preview`: instaluje się obok gry z Play i aktualizuje poprzedni „2 Test” bez utraty jego zapisu. Nie odinstalowuj gry sklepowej. Oficjalne jednostki testowe Google; zakupy wyłączone.

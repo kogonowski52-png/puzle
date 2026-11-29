@@ -1,0 +1,6 @@
+c854f3e600f15695799fb6506b233ce8588dd98730d0211cf7c0ef65c0d2978a  neon-block-master-2.0.2-monetization-test.apk
+89a5ee9fda1562a8fb39a38333803606581615456995b7706bbd1661c2a6378a  neon-block-master-2.0.2-monetization-windows-signing.zip
+eb03fd397ea73c091f0847247b8af6663a361dee2a48f6083d60c267ae066ad2  neon-block-master-2.0.2-monetization-source.zip
+d27b6b189a9baf269920964c367ff8a172ff59eaf9f7beaa8a56d22677eaa9c7  neon-block-master-2.0.2-monetization-screenshots.zip
+edf57eec66ff983587a6ee89d5679723bc9a3de25ef1aa58ac5d0f1e6d750490  neon-block-master-2.0.2-monetization-validation.json
+7276579cf21ec8ceca37c59adbdd262adc5b12745fdff27afab795b4dcd12885  neon-block-master-2.0.2-monetization-test-evidence.zip

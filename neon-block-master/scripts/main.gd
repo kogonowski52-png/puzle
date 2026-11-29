@@ -40,6 +40,7 @@ var campaign_reward_button: Button
 var campaign_retry_button: Button
 var campaign_ad_attempt := ""
 var campaign_ad_shown := false
+var campaign_ad_kind := "continuation"
 var tester_report_label: Label
 
 func t(pl: String, en: String) -> String:
@@ -284,7 +285,12 @@ func game_screen() -> void:
 	notice.size = Vector2(648,64)
 	if model.mode=="campaign":
 		var hint: String = Campaign.definition(int(model.campaign.level)).hint[Store.data.settings.language]
-		label(ui,hint,19,Vector2(44,1134),Vector2(632,94),MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if int(model.campaign.get("bonus_hammer",0))>0 or model.campaign.get("hammer_hint_seen",false):
+			hammer_button = boost_button(preload("res://assets/ui/hammer.svg"),int(model.campaign.get("bonus_hammer",0)),Rect2(44,1140,306,72),select_hammer,int(model.campaign.get("bonus_hammer",0))<1,t("Młotek tej próby","This attempt's hammer"))
+			hammer_button.text = t("Młotek ×%d","Hammer ×%d") % int(model.campaign.get("bonus_hammer",0))
+			hammer_button.add_theme_font_size_override("font_size",20)
+			label(ui,t("Tylko w tej próbie","Only this attempt"),16,Vector2(370,1140),Vector2(306,72),MUTED)
+		else: label(ui,hint,19,Vector2(44,1134),Vector2(632,94),MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	elif model.mode!="daily":
 		hammer_button = boost_button(preload("res://assets/ui/hammer.svg"),int(Store.data.boosts.hammer),Rect2(42,1150,190,64),select_hammer,Store.data.boosts.hammer<1,t("Młotek 3×3","3×3 Hammer"))
 		boost_button(preload("res://assets/ui/shuffle.svg"),int(Store.data.boosts.shuffle),Rect2(265,1150,190,64),use_shuffle,Store.data.boosts.shuffle<1,t("Zmiana figur","Shuffle pieces"))
@@ -406,6 +412,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func cancel_drag() -> void:
+	hammer_touch = false
+	if view!=null: view.hammer_preview = Vector2i(-1,-1)
 	if touch_id>=0: suppress_mouse_until = Time.get_ticks_msec()+250
 	if view != null:
 		view.drag = -1
@@ -720,7 +728,7 @@ func settings() -> void:
 		info())
 	button(ui,t("Informacje i prywatność","About & privacy"),Rect2(44,900,632,85),info)
 	button(ui,t("Diagnostyka testera","Tester diagnostics"),Rect2(44,1010,632,60),tester_screen)
-	label(ui,"NEON BLOCK MASTER  /  2.0.0",16,Vector2(44,1090),Vector2(632,45),MUTED)
+	label(ui,"NEON BLOCK MASTER  /  2.0.1",16,Vector2(44,1090),Vector2(632,45),MUTED)
 
 func info() -> void:
 	change("info")
@@ -914,22 +922,44 @@ func ad_status() -> void:
 		DisplayServer.clipboard_set(Ads.details_text())
 		toast(t("Skopiowano szczegóły reklamy.","Ad details copied."))).add_theme_font_size_override("font_size",17)
 
+func hammer_count() -> int:
+	return int(model.campaign.get("bonus_hammer",0)) if model.mode=="campaign" else int(Store.data.boosts.hammer)
+
 func select_hammer() -> void:
-	if screen!="game" or model.mode in ["daily","campaign"] or Store.data.boosts.hammer<1: return
+	if screen!="game" or model.mode=="daily" or hammer_count()<1: return
 	cancel_drag()
 	hammer_aim = not hammer_aim
 	if is_instance_valid(hammer_button):
-		hammer_button.text = "×" if hammer_aim else "×"+str(int(Store.data.boosts.hammer))
+		hammer_button.text = (t("Anuluj","Cancel") if hammer_aim else t("Młotek ×%d","Hammer ×%d") % hammer_count()) if model.mode=="campaign" else ("×" if hammer_aim else "×"+str(hammer_count()))
 	if is_instance_valid(game_instruction):
 		game_instruction.text = t("MŁOTEK: WSKAŻ OBSZAR 3×3 NA PLANSZY","HAMMER: CHOOSE A 3×3 AREA ON THE BOARD") if hammer_aim else t("PRZECIĄGNIJ FIGURĘ NA PLANSZĘ","DRAG A BLOCK ONTO THE BOARD")
 		game_instruction.visible = hammer_aim or not Store.data.tutorial_done
+	if hammer_aim and model.mode=="campaign" and not model.campaign.get("hammer_hint_seen",false):
+		model.campaign.hammer_hint_seen = true
+		checkpoint()
+		game_instruction.text = t("Wskaż środek obszaru 3×3. Młotek usunie klocki i oznaczone pola.","Choose the centre of a 3×3 area. Clear blocks and marked cells.")
 	view.hammer_preview = Vector2i(-1,-1)
 	view.queue_redraw()
 	notice.text = ""
 	toast_time = 0
 
 func use_hammer(cell: Vector2i) -> void:
-	if screen!="game" or model.mode in ["daily","campaign"] or Store.data.boosts.hammer<1: return
+	if screen!="game" or model.mode=="daily" or hammer_count()<1: return
+	if model.mode=="campaign":
+		checkpoint()
+		if not Store.save_ok:
+			toast(t("Nie zapisano gry. Młotek nie został zużyty.","Game not saved. Hammer was not spent."))
+			return
+		var cleared: Array = Store.use_campaign_hammer(model.campaign.attempt,cell)
+		if cleared.is_empty():
+			toast(t("Wybierz zajęty obszar. Młotek nie został zużyty.","Choose an occupied area. Hammer was not spent.") if Store.save_ok else t("Nie zapisano użycia młotka. Spróbuj ponownie.","Hammer use was not saved. Please retry."))
+			return
+		model = Board.restore(Store.data.campaign.session)
+		game_screen()
+		view.burst(cleared)
+		Sound.play("clear")
+		if Campaign.won(model): campaign_win()
+		return
 	var before := model.snapshot()
 	var cleared := model.hammer(cell)
 	if cleared.is_empty():
@@ -1131,65 +1161,84 @@ func campaign_failure() -> void:
 func campaign_rescue_screen() -> void:
 	change("campaign_rescue")
 	var c: Dictionary = model.campaign
-	label(ui,t("POZIOM %d · JESZCZE JEDNA PRÓBA?","LEVEL %d · TRY AGAIN?") % int(c.level),27,Vector2(36,35),Vector2(648,62),WHITE,true)
-	label(ui,Campaign.missing_text(model,Store.data.settings.language),21,Vector2(36,108),Vector2(648,95),CYAN,true).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# Draw the actual current board, scaled only for this review screen.
+	label(ui,t("Poziom %d","Level %d") % int(c.level),32,Vector2(36,35),Vector2(648,62),WHITE,true)
+	label(ui,Campaign.failure_text(model,Store.data.settings.language),23,Vector2(36,105),Vector2(648,90),CYAN,true).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var preview := View.new()
 	preview.model = model
 	preview.active = true
 	preview.show_tray = false
-	preview.position = Vector2(144,153)
-	preview.scale = Vector2.ONE*.6
+	preview.position = Vector2(152,117)
+	preview.scale = Vector2.ONE*.58
 	preview.rescue_preview = c.plan if not c.rescue_used else {}
 	ui.add_child(preview)
-	label(ui,t("Ten sam wynik: %d","Same score: %d") % model.score,19,Vector2(36,665),Vector2(648,40),MUTED)
-	button(ui,t("Spróbuj ponownie — za darmo","Try again — free"),Rect2(44,720,632,82),func():
+	label(ui,t("Twój wynik: %d","Your score: %d") % model.score,22,Vector2(36,623),Vector2(648,46),WHITE,true)
+	button(ui,t("Zagraj ponownie za darmo","Play again for free"),Rect2(44,690,632,76),func():
 		if not Ads.fullscreen: start_campaign(int(c.level)),true).add_theme_font_size_override("font_size",23)
+	panel(ui,Rect2(44,788,632,300))
+	if c.rescue_used:
+		var icon := TextureRect.new()
+		icon.texture = preload("res://assets/ui/hammer.svg")
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.position = Vector2(70,807)
+		icon.size = Vector2(38,38)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui.add_child(icon)
+	label(ui,t("Reklama","Advertisement"),17,Vector2(122 if c.rescue_used else 70,806),Vector2(470,38),PURPLE,true,HORIZONTAL_ALIGNMENT_LEFT)
+	campaign_reward_button = button(ui,"",Rect2(64,858,592,74),campaign_watch_ad)
+	campaign_reward_button.add_theme_font_size_override("font_size",21)
+	var description := t("Obejrzyj reklamę i rozpocznij ten poziom z jednym młotkiem","Watch an ad and start this level with one hammer")
 	if not c.rescue_used:
-		var text := t("Dostaniesz pasującą figurę (zielony obrys) i 3 dodatkowe ruchy. Plansza, cel i wynik zostają.","Get a fitting block (green outline) and 3 extra moves. Keep your board, goal and score.")
-		if not c.plan.clear.is_empty(): text = t("Ratunek usunie pomarańczowy obszar 3×3. Dostaniesz figurę i 3 ruchy. Cel i wynik zostają.","Rescue clears the orange 3×3 area and gives a block plus 3 moves. Keep your goal and score.")
-		label(ui,text,19,Vector2(44,828),Vector2(632,112),WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		campaign_reward_button = button(ui,"",Rect2(44,970,632,78),campaign_watch_ad)
-		campaign_reward_button.add_theme_font_size_override("font_size",19)
-		update_campaign_reward_button()
-		campaign_retry_button = button(ui,t("Ponów pobieranie","Retry loading"),Rect2(430,1060,246,60),func(): Ads.retry(); update_campaign_reward_button())
-		campaign_retry_button.add_theme_font_size_override("font_size",16)
-		ad_state_label = label(ui,Ads.status_text(),16,Vector2(44,1060),Vector2(360,68),MUTED)
-		ad_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		update_campaign_reward_button()
-	else:
-		label(ui,t("Ratunek w tej próbie został już wykorzystany. Nowa próba jest bezpłatna.","Rescue was already used in this attempt. A fresh attempt is free."),21,Vector2(44,865),Vector2(632,160),MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button(ui,t("Status reklam / diagnostyka","Ad status / diagnostics"),Rect2(44,1155,632,60),tester_screen).add_theme_font_size_override("font_size",18)
+		description = t("Kontynuuj tę samą partię z pasującą figurą (zielony obrys) i 3 dodatkowymi ruchami.","Continue this run with a fitting block (green outline) and 3 extra moves.")
+		if not c.plan.clear.is_empty(): description = t("Ratunek usunie pomarańczowy obszar 3×3. Otrzymasz pasującą figurę i 3 dodatkowe ruchy.","Rescue clears the orange 3×3 area and gives a fitting block plus 3 extra moves.")
+	label(ui,description,19,Vector2(70,947),Vector2(580,116),WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	campaign_retry_button = button(ui,t("Ponów pobieranie","Retry loading"),Rect2(430,1110,246,60),func(): Ads.retry(); update_campaign_reward_button())
+	campaign_retry_button.add_theme_font_size_override("font_size",16)
+	ad_state_label = label(ui,Ads.status_text(),16,Vector2(44,1108),Vector2(360,68),MUTED)
+	ad_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	update_campaign_reward_button()
+	button(ui,t("Menu główne","Main menu"),Rect2(44,1200,632,54),menu).add_theme_font_size_override("font_size",19)
 
 func update_campaign_reward_button() -> void:
-	if not is_instance_valid(campaign_reward_button) or model==null or model.mode!="campaign" or model.campaign.rescue_used: return
-	campaign_reward_button.disabled = not Ads.reward_available()
-	campaign_reward_button.text = t("Obejrzyj reklamę i graj dalej","Watch an ad and continue") if Ads.reward_available() else (t("Ładowanie reklamy…","Loading an ad…") if Ads.reward_is_loading() else t("Reklama niedostępna","Ad unavailable"))
-	if Ads.reward_cooldown_seconds()>0: campaign_reward_button.text = t("Kolejna reklama za %d s","Next ad in %d s") % Ads.reward_cooldown_seconds()
+	if screen!="campaign_rescue" or not is_instance_valid(campaign_reward_button) or model==null or model.mode!="campaign": return
+	var ready := Ads.reward_available()
+	campaign_reward_button.disabled = not ready
+	campaign_reward_button.text = t("▶ Zacznij z młotkiem 3×3","▶ Start with a 3×3 hammer") if model.campaign.rescue_used else t("▶ Kontynuuj tę partię","▶ Continue this run")
+	if ready:
+		var flag := "hammer_offer_seen" if model.campaign.rescue_used else "rescue_ready_offer_seen"
+		if not model.campaign.get(flag,false):
+			model.campaign[flag] = true
+			if model.campaign.rescue_used: Store.count_hammer_restart("offers")
+			else: Store.count_rescue("available_offers")
+			checkpoint()
 	if is_instance_valid(campaign_retry_button):
-		campaign_retry_button.visible = not Ads.reward_available()
+		campaign_retry_button.visible = not ready
 		campaign_retry_button.disabled = Ads.reward_is_loading() or Ads.fullscreen or Ads.reward_cooldown_seconds()>0
 	if is_instance_valid(ad_state_label): ad_state_label.text = Ads.status_text()
 
 func campaign_watch_ad() -> void:
-	if model==null or model.mode!="campaign" or not model.campaign.failed or model.campaign.rescue_used or not Ads.reward_available(): return
+	if screen!="campaign_rescue" or model==null or model.mode!="campaign" or not model.campaign.failed or not Ads.reward_available(): return
 	var attempt: String = model.campaign.attempt
-	Store.count_rescue("clicks")
+	var hammer_restart: bool = model.campaign.rescue_used
+	if hammer_restart: Store.count_hammer_restart("clicks")
+	else: Store.count_rescue("clicks")
 	if not Store.save(): return
 	campaign_ad_attempt = attempt
+	campaign_ad_kind = "hammer_restart" if hammer_restart else "continuation"
 	campaign_ad_shown = false
 	Ads.reward(func():
-		if Store.claim_campaign_rescue(attempt):
+		var granted: bool = Store.claim_campaign_hammer_restart(attempt) if hammer_restart else Store.claim_campaign_rescue(attempt)
+		if granted:
 			model = Board.restore(Store.data.campaign.session)
 			game_screen()
-			toast(t("Ratunek zapisany. Masz 3 dodatkowe ruchy!","Rescue saved. You have 3 extra moves!")))
+			toast(t("Nowa próba · Młotek ×1","New attempt · Hammer ×1") if hammer_restart else t("Ratunek zapisany. Masz 3 dodatkowe ruchy!","Rescue saved. You have 3 extra moves!")))
 
 func _campaign_ad_presented() -> void:
 	if campaign_ad_attempt.is_empty() or campaign_ad_shown: return
 	var saved: Dictionary = Store.data.campaign.session
 	if not saved.is_empty() and saved.campaign.attempt==campaign_ad_attempt and saved.campaign.failed:
 		campaign_ad_shown = true
-		Store.count_rescue("shown")
+		if campaign_ad_kind=="hammer_restart": Store.count_hammer_restart("shown")
+		else: Store.count_rescue("shown")
 		Store.save()
 
 func earned_themes() -> void:

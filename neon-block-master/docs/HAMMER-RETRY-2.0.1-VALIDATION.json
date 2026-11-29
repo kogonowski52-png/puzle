@@ -1,0 +1,176 @@
+{
+  "version_name": "2.0.1",
+  "version_code": 14,
+  "source_branch": "campaign-hammer-retry",
+  "base_commit": "9b0aaa3b407ecc75021cc9757825bd9f6ee35c5f",
+  "source_checks": {
+    "core": 2798,
+    "billing": 110,
+    "interaction": 166,
+    "v2": 1175,
+    "campaign": 121,
+    "continuation_callbacks": 22,
+    "hammer_restart_targeted_including_old_save_migration": 63,
+    "hammer_restart_in_full_suite_before_two_added_migration_checks": 61,
+    "python": 22,
+    "failures": 0
+  },
+  "compiled_aab_checks": {
+    "core": 2798,
+    "billing": 110,
+    "interaction": 166,
+    "v2": 1175,
+    "campaign": 121,
+    "continuation_callbacks": 22,
+    "hammer_restart": 63,
+    "failures": 0
+  },
+  "renderer": "Godot 4.6.3 / Linux / OpenGL Compatibility / Mesa llvmpipe / Xvfb",
+  "rendered_level_4_flow": "failure after continuation -> ready offer -> real UI click -> controlled SDK earned -> fresh level -> Hammer x1 -> selected 3x3 -> Hammer x0",
+  "gui_assertions_passed": 9,
+  "screenshots_are_actual_rendered_frames": true,
+  "ready_ad_and_reward_screenshots_use_controlled_callbacks_and_are_watermarked": true,
+  "offline_close_without_earned_show_failure_and_free_restart_verified": true,
+  "duplicate_and_stale_reward_callback_rejected": true,
+  "trial_bonus_persists_before_and_after_use": true,
+  "purchased_hammer_inventory_separate_and_preserved": true,
+  "cancelled_or_empty_tool_use_does_not_consume_bonus": true,
+  "old_2_0_save_coins_records_neon_plus_and_inventory_preserved": true,
+  "mutually_exclusive_ad_offers": true,
+  "diagnostics_access": "Settings -> Tester diagnostics",
+  "telemetry_scope": "local device save; unique actionable offer once per failed attempt; hammer and continuation have separate counters",
+  "telemetry": {
+    "hammer_restart": [
+      "offers",
+      "clicks",
+      "shown",
+      "awarded"
+    ],
+    "continuation": [
+      "available_offers",
+      "clicks",
+      "shown",
+      "awarded"
+    ],
+    "legacy_rescue_offers": "historical screen count, including unavailable ads; separate from actionable offers"
+  },
+  "physical_android_device_or_google_services_emulator_available": false,
+  "android_execution_verified": false,
+  "google_test_ad_display_verified": false,
+  "google_test_earned_reward_verified": false,
+  "production_ad_serving_verified": false,
+  "published_to_google_play_production": false,
+  "owner_private_key_or_password_included": false,
+  "layouts_tested": [
+    [
+      720,
+      1280
+    ],
+    [
+      1080,
+      2400
+    ],
+    [
+      800,
+      1280
+    ],
+    [
+      1600,
+      2560
+    ]
+  ],
+  "languages": [
+    "pl",
+    "en"
+  ],
+  "aab": {
+    "artifact": "neon-block-master-production-candidate-unsigned.aab",
+    "sha256": "08d0c54441f0433010595ab2fe9171c89d55868ebd98e445e0f92cf225d49445",
+    "bytes": 34002860,
+    "package": "com.neonblockmaster.puzzle",
+    "version_code": "14",
+    "version_name": "2.0.1",
+    "mode": "production",
+    "admob": {
+      "app_id": "ca-app-pub-5988667220268461~2690935374",
+      "rewarded_id": "ca-app-pub-5988667220268461/2523414410",
+      "interstitial_id": "ca-app-pub-5988667220268461/3644924391"
+    },
+    "signed": false,
+    "debuggable": false,
+    "elf_alignment": {
+      "base/lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "base/lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "artifact_checks_passed": true,
+    "campaign_levels": 10,
+    "billing_library": "8.0.0",
+    "billing_configured": true,
+    "billing_products": {
+      "neon_plus": "neon_plus",
+      "rescue_pack": "rescue_pack_10_20"
+    },
+    "live_payments_verified": false,
+    "play_approval_verified": false,
+    "device_ad_serving_verified": false,
+    "expected_upload_certificate_sha256": "813efb0ae5ebf0cba2c270a7492d623a94053b46417bc00053c541c567fee467",
+    "intended_track": "internal_testing",
+    "ready_for_public_release": false
+  },
+  "test_apk": {
+    "artifact": "neon-block-master-2.0.1-hammer-test.apk",
+    "sha256": "0f0049358fdc03416181c13ed5dbedb67672c1dcbe99db5167b0c981b52b1f6e",
+    "bytes": 89753452,
+    "package": "com.neonblockmaster.puzzle.preview",
+    "version_name": "2.0.1",
+    "version_code": 14,
+    "official_google_test_units": true,
+    "purchases_disabled": true,
+    "separate_save_and_package_from_play": true,
+    "signature_v2_v3_verified": true,
+    "certificate_sha256": "2911ae6515a1cdd450467ec71f016313353a461bc50fa96f7cdd04a904646f7f",
+    "native_module_definitions_verified": true,
+    "native_zip_offsets_16kb": {
+      "lib/arm64-v8a/libc++_shared.so": 9666560,
+      "lib/arm64-v8a/libgodot_android.so": 11042816
+    },
+    "elf_load_alignment": {
+      "lib/arm64-v8a/libc++_shared.so": [
+        16384,
+        16384,
+        16384
+      ],
+      "lib/arm64-v8a/libgodot_android.so": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "game_scripts_identical_to_production_aab": [
+      "assets/scripts/admob_adapter.gdc",
+      "assets/scripts/ads.gdc",
+      "assets/scripts/app_config.gdc",
+      "assets/scripts/backdrop.gdc",
+      "assets/scripts/billing.gdc",
+      "assets/scripts/board.gdc",
+      "assets/scripts/board_view.gdc",
+      "assets/scripts/campaign.gdc",
+      "assets/scripts/cosmetic_preview.gdc",
+      "assets/scripts/main.gdc",
+      "assets/scripts/parent_gate.gdc",
+      "assets/scripts/sound.gdc",
+      "assets/scripts/store.gdc",
+      "assets/scripts/theme_preview.gdc"
+    ],
+    "physical_android_execution_verified": false,
+    "test_ad_display_verified": false
+  }
+}

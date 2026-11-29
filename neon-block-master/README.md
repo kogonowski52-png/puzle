@@ -1,3 +1,19 @@
+# Neon Block Master 2.0.1 / kod 14 — restart z młotkiem
+
+Nowy ekran przegranej: stale dostępny darmowy restart i jedna oferta reklamowa.
+Po wykorzystaniu kontynuacji reklama rozpoczyna ten sam poziom z jednym młotkiem
+przypisanym do nowej próby. Zapis i jednokrotne rozliczenie bonusu zachowują
+zakupiony zapas. Osobne liczniki obu ofert są w ustawieniach.
+
+**[Zmiany, testy i instrukcja telefonu](docs/HAMMER-RETRY-2.0.1.md)** ·
+[Pliki APK/AAB do pobrania](https://github.com/kogonowski52-png/puzle/tree/apk-download).
+Uruchomiono pełny przebieg poziomu 4 w Godot z kontrolowanymi callbackami SDK.
+Prawdziwej emisji Google na Androidzie nie potwierdzono — brak urządzenia.
+
+Wcześniejsze wydania i dokumentacja poniżej:
+
+---
+
 # Neon Block Master 2.0 — kampania / versionCode 13
 
 Duży przycisk „Graj — poziom X”, dziesięć ukończonych poziomów, jasne cele,

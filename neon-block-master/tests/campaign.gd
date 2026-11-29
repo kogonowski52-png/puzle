@@ -102,7 +102,7 @@ func run() -> void:
 	main.start_campaign(2)
 	drag_piece(0,Vector2i(0,5));drag_piece(1,Vector2i(0,0));drag_piece(2,Vector2i(2,2))
 	var old: String=main.model.campaign.attempt
-	button_start("Spróbuj ponownie").pressed.emit()
+	button_start("Zagraj ponownie za darmo").pressed.emit()
 	check(main.screen=="game" and main.model.campaign.attempt!=old and not main.model.campaign.rescue_used,"free retry immediately creates a fresh attempt")
 	check(not store.claim_campaign_rescue(old),"late callback from an abandoned attempt cannot change a new attempt")
 	# Recover a crash between the last valid move checkpoint and victory bookkeeping.

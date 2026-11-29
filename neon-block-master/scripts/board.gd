@@ -150,13 +150,21 @@ func shuffle_hand() -> bool:
 	return true
 
 func hammer(at: Vector2i) -> Array:
-	if ended or mode in ["daily","campaign"] or at.x < 0 or at.y < 0 or at.x >= SIZE or at.y >= SIZE: return []
+	if mode=="campaign" and (campaign.failed or int(campaign.get("bonus_hammer",0))<1 or Campaign.won(self)): return []
+	if ended or mode=="daily" or at.x < 0 or at.y < 0 or at.x >= SIZE or at.y >= SIZE: return []
 	var cleared: Array = []
 	for y in range(maxi(0,at.y-1),mini(SIZE,at.y+2)):
 		for x in range(maxi(0,at.x-1),mini(SIZE,at.x+2)):
 			if cells[y*SIZE+x] != 0:
 				cleared.append({"x":x,"y":y,"color":cells[y*SIZE+x]})
 				cells[y*SIZE+x] = 0
+	if mode=="campaign" and not cleared.is_empty():
+		campaign.bonus_hammer = 0
+		for cell in cleared:
+			var point: Array = [cell.x,cell.y]
+			if point in campaign.markers:
+				campaign.markers.erase(point)
+				campaign.collected += 1
 	return cleared
 
 func snapshot() -> Dictionary:

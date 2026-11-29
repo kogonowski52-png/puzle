@@ -17,7 +17,7 @@ static func begin(board, id: int) -> void:
 	var level := definition(id)
 	board.mode = "campaign"
 	board.rng.seed = id
-	board.campaign = {"level":id,"attempt":Crypto.new().generate_random_bytes(16).hex_encode(),"cursor":0,"limit":int(level.move_limit),"rows":0,"columns":0,"doubles":0,"markers":level.markers.duplicate(true),"collected":0,"failed":false,"offered":false,"rescue_used":false,"plan":{}}
+	board.campaign = {"level":id,"attempt":Crypto.new().generate_random_bytes(16).hex_encode(),"cursor":0,"limit":int(level.move_limit),"rows":0,"columns":0,"doubles":0,"markers":level.markers.duplicate(true),"collected":0,"failed":false,"offered":false,"rescue_used":false,"plan":{},"bonus_hammer":0,"hammer_hint_seen":false,"hammer_offer_seen":false,"rescue_ready_offer_seen":false}
 	for y in 8:
 		for x in 8: board.cells[y*8+x] = int(level.initial[y][x])
 	canonicalize(board.campaign)
@@ -130,6 +130,10 @@ static func valid(data: Variant) -> bool:
 		if not point is Array or point.size()!=2: return false
 		for v in point:
 			if not (v is int or v is float) or v<0 or v>7 or int(v)!=v: return false
+	var bonus = data.get("bonus_hammer",0)
+	if not (bonus is int or bonus is float) or not is_finite(float(bonus)) or bonus<0 or bonus>1 or int(bonus)!=bonus: return false
+	for flag in ["hammer_hint_seen","hammer_offer_seen","rescue_ready_offer_seen"]:
+		if not data.get(flag,false) is bool: return false
 	var plan = data.get("plan")
 	if not plan is Dictionary: return false
 	if not plan.is_empty():
@@ -143,6 +147,8 @@ static func valid(data: Variant) -> bool:
 	return true
 
 static func canonicalize(data: Dictionary) -> void:
+	data.bonus_hammer = int(data.get("bonus_hammer",0))
+	for flag in ["hammer_hint_seen","hammer_offer_seen","rescue_ready_offer_seen"]: data[flag] = data.get(flag,false)
 	for key in ["level","cursor","limit","rows","columns","doubles","collected"]: data[key] = int(data[key])
 	for point in data.markers:
 		point[0] = int(point[0]); point[1] = int(point[1])
@@ -155,3 +161,13 @@ static func next_level(completed: Array) -> int:
 	for entry in levels():
 		if not completed.any(func(id): return int(id)==int(entry.id)): return int(entry.id)
 	return int(levels()[-1].id)
+
+static func failure_text(board, language: String) -> String:
+	if language!="pl": return missing_text(board,language)
+	var names := {"rows":["rzędu","rzędów"],"columns":["kolumny","kolumn"],"markers":["oznaczonego pola","oznaczonych pól"],"doubles":["podwójnego ruchu","podwójnych ruchów"]}
+	var parts: PackedStringArray = []
+	var goals: Dictionary = definition(int(board.campaign.level)).goals
+	for key in goals:
+		var left := maxi(0,int(goals[key])-int(board.campaign.get("collected" if key=="markers" else key,0)))
+		if left>0: parts.append("%d %s" % [left,names[key][0 if left==1 else 1]])
+	return "Zabrakło "+" · ".join(parts)

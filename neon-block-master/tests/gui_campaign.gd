@@ -38,8 +38,8 @@ func run() -> void:
 	await drag_real(1,Vector2i(0,0))
 	await drag_real(2,Vector2i(2,2))
 	check(main.screen=="campaign_rescue","real touch mistakes reach rescue")
-	check(find_button("Spróbuj ponownie")!=null and not main.campaign_reward_button.disabled==root.get_node("Ads").reward_available(),"free retry is available and ad readiness is truthful")
-	await real_click("Spróbuj ponownie")
+	check(find_button("Zagraj ponownie za darmo")!=null and not main.campaign_reward_button.disabled==root.get_node("Ads").reward_available(),"free retry is available and ad readiness is truthful")
+	await real_click("Zagraj ponownie za darmo")
 	check(main.screen=="game" and main.model.score==0 and main.model.moves==0,"one real click retries without payment or ad")
 	await drag_real(0,Vector2i(6,5))
 	await create_timer(.4).timeout

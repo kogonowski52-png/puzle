@@ -11,7 +11,7 @@ func defaults() -> Dictionary:
 		"settings":{"sound":true,"music":true,"vibration":true,"language":"pl"},
 		"best":{"classic":0,"time":0,"daily":0},"stats":{"games":0,"moves":0,"lines":0,"points":0},
 		"daily":{},"login":"","session":{},"ad_free":false,"lab_charges":0,"result_bonus":{},"age_band":"unknown","age_choice_made":false,
-		"boosts":{"hammer":1,"shuffle":2},"boost_receipts":[],"neon_plus":false,"billing_receipts":[],"tutorial_done":false,"campaign":{"next":1,"completed":[],"session":{}},"tester":{"levels":{},"rescue":{"offers":0,"clicks":0,"shown":0,"awarded":0}}}
+		"boosts":{"hammer":1,"shuffle":2},"boost_receipts":[],"neon_plus":false,"billing_receipts":[],"tutorial_done":false,"campaign":{"next":1,"completed":[],"session":{}},"tester":{"levels":{},"rescue":{"offers":0,"clicks":0,"shown":0,"awarded":0,"available_offers":0},"hammer_restart":{"offers":0,"clicks":0,"shown":0,"awarded":0}}}
 
 func _ready() -> void:
 	load_data()
@@ -67,6 +67,10 @@ func validate(value: Variant) -> bool:
 	if not campaign.get("completed") is Array or campaign.completed.size()>Campaign.levels().size(): return false
 	for id in campaign.completed:
 		if not _number(id) or int(id)!=id or Campaign.definition(int(id)).is_empty(): return false
+	var restart_receipts = campaign.get("hammer_restart_receipts",[])
+	if not restart_receipts is Array or restart_receipts.size()>128: return false
+	for receipt in restart_receipts:
+		if not receipt is String or receipt.length()!=32 or not receipt.is_valid_hex_number(): return false
 	if not campaign.get("session") is Dictionary: return false
 	if not campaign.session.is_empty():
 		var saved = Board.restore(campaign.session)
@@ -79,6 +83,11 @@ func validate(value: Variant) -> bool:
 	if not tester.get("rescue") is Dictionary: return false
 	for key in ["offers","clicks","shown","awarded"]:
 		if not _number(tester.rescue.get(key)): return false
+	if not _number(tester.rescue.get("available_offers",0)): return false
+	var hammer_metrics = tester.get("hammer_restart",{"offers":0,"clicks":0,"shown":0,"awarded":0})
+	if not hammer_metrics is Dictionary: return false
+	for key in ["offers","clicks","shown","awarded"]:
+		if not _number(hammer_metrics.get(key)): return false
 	if not value.session.is_empty() and Board.restore(value.session) == null: return false
 	return true
 
@@ -283,7 +292,7 @@ func count_level(id: int, key: String) -> void:
 	data.tester.levels[index][key] = mini(1000000000,int(data.tester.levels[index][key])+1)
 
 func count_rescue(key: String) -> void:
-	data.tester.rescue[key] = mini(1000000000,int(data.tester.rescue[key])+1)
+	data.tester.rescue[key] = mini(1000000000,int(data.tester.rescue.get(key,0))+1)
 
 func complete_campaign(board) -> bool:
 	if board.mode!="campaign" or board.ended or not Campaign.won(board): return false
@@ -322,5 +331,43 @@ func tester_details() -> String:
 		var entry: Dictionary = data.tester.levels.get(str(int(level.id)),{"starts":0,"wins":0})
 		lines.append("Level %d: starts=%d, completed=%d" % [int(level.id),int(entry.starts),int(entry.wins)])
 	lines.append("Rescue: offers=%d, clicks=%d, SDK shown=%d, saved earned rewards=%d" % [int(data.tester.rescue.offers),int(data.tester.rescue.clicks),int(data.tester.rescue.shown),int(data.tester.rescue.awarded)])
+	lines.append("Continuation ready offers=%d (screen offers above also include unavailable ads)" % int(data.tester.rescue.get("available_offers",0)))
+	var hammer: Dictionary = data.tester.get("hammer_restart",{"offers":0,"clicks":0,"shown":0,"awarded":0})
+	lines.append("Hammer restart: ready offers=%d, clicks=%d, SDK shown=%d, rewarded new attempts=%d" % [int(hammer.offers),int(hammer.clicks),int(hammer.shown),int(hammer.awarded)])
 	lines.append("Daily: %d different completed dates (local clock)" % daily_stamps())
 	return "\n".join(lines)
+
+func count_hammer_restart(key: String) -> void:
+	if not data.tester.has("hammer_restart"): data.tester.hammer_restart = {"offers":0,"clicks":0,"shown":0,"awarded":0}
+	data.tester.hammer_restart[key] = mini(1000000000,int(data.tester.hammer_restart[key])+1)
+
+func claim_campaign_hammer_restart(source_attempt: String) -> bool:
+	var board = Board.restore(data.campaign.session)
+	if board==null or board.mode!="campaign" or board.campaign.attempt!=source_attempt or board.ended or not board.campaign.failed or not board.campaign.rescue_used: return false
+	var receipts: Array = data.campaign.get("hammer_restart_receipts",[])
+	if source_attempt in receipts: return false
+	var before := data.duplicate(true)
+	var fresh := Board.new()
+	Campaign.begin(fresh,int(board.campaign.level))
+	fresh.campaign.bonus_hammer = 1
+	receipts = receipts.duplicate()
+	receipts.append(source_attempt)
+	while receipts.size()>128: receipts.pop_front()
+	data.campaign.hammer_restart_receipts = receipts
+	data.campaign.session = fresh.snapshot()
+	count_level(int(fresh.campaign.level),"starts")
+	count_hammer_restart("awarded")
+	if save(): return true
+	data = before
+	return false
+
+func use_campaign_hammer(attempt: String, at: Vector2i) -> Array:
+	var board = Board.restore(data.campaign.session)
+	if board==null or board.mode!="campaign" or board.campaign.attempt!=attempt: return []
+	var before := data.duplicate(true)
+	var cleared: Array = board.hammer(at)
+	if cleared.is_empty(): return []
+	data.campaign.session = board.snapshot()
+	if save(): return cleared
+	data = before
+	return []

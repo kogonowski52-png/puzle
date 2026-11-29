@@ -51,6 +51,7 @@ func run() -> void:
 		for frame in 4: await process_frame
 		main.update_campaign_reward_button()
 		check(not main.campaign_reward_button.disabled,"retry after network recovery enables only a loaded reward")
+		before.campaign.rescue_ready_offer_seen=true
 		main.campaign_watch_ad()
 		for frame in 7: await process_frame
 		var expected:=1 if scenario=="earned" else 0

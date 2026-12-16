@@ -1,3 +1,9 @@
+# Neon Block Master Crystal Edition 2.2.0
+
+[Uruchomienie, konfiguracja reklam i zakupy w Play](docs/CRYSTAL-EDITION.md) · [Audyt 2.1.0](docs/CRYSTAL-AUDYT.md) · [Raport weryfikacji](docs/CRYSTAL-TESTY.md)
+
+Kampania obejmuje 50 poziomów w pięciu światach. Do Google Play używaj produkcyjnego identyfikatora `com.neonblockmaster.puzzle` i istniejącego klucza upload. Wersja podglądowa ma oddzielny identyfikator i oficjalne jednostki testowe AdMob.
+
 Aktualny komplet **2.1.0 / kod 18**: [Obrót, Cofnij, doładowania i konfiguracja nowego produktu](docs/TACTICS-2.1.0.md). Zachowano automatyczne co 2 partie, próg 0 i limity 4/8. [Końcowe APK i paczka AAB](https://github.com/kogonowski52-png/puzle/tree/apk-download). Zmiany na tej samej gałęzi `automatic-2.0.4`; produkcji Play nie publikowano.
 
 Aktualne reklamy **2.0.4 / kod 17**: [wynik prób, zasady i instrukcja telefonu](docs/AUTOMATIC-2.0.4.md). Automatyczna po 2 zakończonych partiach, **bez progu czasu**, limity 4/sesję i 8/dzień, ochrona samego samouczka. [Pliki do pobrania](https://github.com/kogonowski52-png/puzle/tree/apk-download). Faktycznej emisji Google na Androidzie nie potwierdzono w chmurze; zakres kontrolowanych testów SDK jest opisany w raporcie.

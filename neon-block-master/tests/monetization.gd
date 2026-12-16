@@ -47,6 +47,7 @@ func run() -> void:
 	await process_frame
 	store=root.get_node("Store");ads=root.get_node("Ads")
 	store.data=store.defaults()
+	ads.automatic_limits = ads.Policy.LEGACY_LIMITS.duplicate()
 	main=load("res://scenes/main.tscn").instantiate();root.add_child(main)
 	await create_timer(1).timeout
 	var old_auto=InterstitialAd._plugin;var old_reward=RewardedAd._plugin;var old_loader=RewardedAdLoader._plugin;var old_adapter=ads.adapter

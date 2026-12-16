@@ -16,6 +16,12 @@ public final class NeonBilling extends GodotPlugin implements PurchasesUpdatedLi
     public static final String PLUS = "neon_plus";
     public static final String PACK = "rescue_pack_10_20";
     public static final String TACTICAL = "tactical_pack_5_3";
+    private static final String STARTER = "starter_pack";
+    private static final String SEASONAL = "seasonal_premium_pack";
+    private static final List<String> PRODUCTS = Collections.unmodifiableList(Arrays.asList(
+        PLUS, PACK, TACTICAL, STARTER, "crystals_500", "crystals_1200", "crystals_3500", SEASONAL));
+    private static final Set<String> PERMANENT = Collections.unmodifiableSet(
+        new HashSet<>(Arrays.asList(PLUS, STARTER, SEASONAL)));
     private BillingClient client;
     private PurchaseVerifier verifier;
     private final Map<String, ProductDetails> products = new HashMap<>();
@@ -77,7 +83,7 @@ public final class NeonBilling extends GodotPlugin implements PurchasesUpdatedLi
         if (client == null || !client.isReady()) return;
         event("connected");
         List<QueryProductDetailsParams.Product> requested = new ArrayList<>();
-        for (String id : Arrays.asList(PLUS, PACK, TACTICAL)) requested.add(QueryProductDetailsParams.Product.newBuilder()
+        for (String id : PRODUCTS) requested.add(QueryProductDetailsParams.Product.newBuilder()
             .setProductId(id).setProductType(BillingClient.ProductType.INAPP).build());
         client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(requested).build(),
             (result, details) -> ui(() -> {
@@ -85,7 +91,7 @@ public final class NeonBilling extends GodotPlugin implements PurchasesUpdatedLi
                 products.clear();
                 JSONArray catalog = new JSONArray();
                 for (ProductDetails item : details.getProductDetailsList()) {
-                    if (!Arrays.asList(PLUS, PACK, TACTICAL).contains(item.getProductId())) continue;
+                    if (!PRODUCTS.contains(item.getProductId())) continue;
                     ProductDetails.OneTimePurchaseOfferDetails offer = item.getOneTimePurchaseOfferDetails();
                     // Only the default one-time buy option; no rental, subscription or timed offer.
                     if (offer == null || offer.getRentalDetails() != null) continue;
@@ -129,7 +135,7 @@ public final class NeonBilling extends GodotPlugin implements PurchasesUpdatedLi
     }
     private boolean valid(Purchase purchase) {
         return verifier != null && purchase.getProducts().size() == 1 && purchase.getQuantity() == 1
-            && Arrays.asList(PLUS, PACK, TACTICAL).contains(purchase.getProducts().get(0))
+            && PRODUCTS.contains(purchase.getProducts().get(0))
             && getActivity() != null && getActivity().getPackageName().equals(purchase.getPackageName())
             && !purchase.getPurchaseToken().isEmpty()
             && verifier.verify(purchase.getOriginalJson(), purchase.getSignature());
@@ -153,14 +159,19 @@ public final class NeonBilling extends GodotPlugin implements PurchasesUpdatedLi
                 querying = false;
                 if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) { error("restore_failed"); return; }
                 boolean plus = false, pending = false, invalid = false;
+                JSONArray permanent = new JSONArray();
                 for (Purchase purchase : purchases) {
                     if (purchase.getPurchaseState() == Purchase.PurchaseState.PENDING) { pending = true; event("pending"); continue; }
                     boolean verified = deliver(purchase);
                     if (!verified) invalid = true;
-                    if (verified && purchase.getProducts().contains(PLUS)) plus = true;
+                    if (verified) {
+                        String id = purchase.getProducts().get(0);
+                        if (PLUS.equals(id)) plus = true;
+                        if (PERMANENT.contains(id)) permanent.put(id);
+                    }
                 }
                 // An invalid receipt or failed query cannot authoritatively revoke ownership.
-                if (!invalid) event("ownership", "plus", plus, "pending", pending);
+                if (!invalid) event("ownership", "plus", plus, "pending", pending, "permanent", permanent);
             }));
     }
     @UsedByGodot public void finish(String receipt) {
@@ -168,7 +179,7 @@ public final class NeonBilling extends GodotPlugin implements PurchasesUpdatedLi
             Purchase purchase = deliveries.get(receipt);
             if (purchase == null || client == null || !client.isReady() || settling.contains(receipt)) return;
             settling.add(receipt);
-            if (purchase.getProducts().contains(PACK) || purchase.getProducts().contains(TACTICAL)) {
+            if (!PERMANENT.contains(purchase.getProducts().get(0))) {
                 client.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(purchase.getPurchaseToken()).build(),
                     (result, token) -> ui(() -> settled(receipt, result,
                         result.getResponseCode() == BillingClient.BillingResponseCode.ITEM_NOT_OWNED)));

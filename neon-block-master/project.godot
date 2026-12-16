@@ -2,14 +2,15 @@ config_version=5
 
 [application]
 config/name="Neon Block Master"
-config/version="2.1.0"
+config/version="2.2.0"
 run/main_scene="res://scenes/main.tscn"
 run/max_fps=60
 config/features=PackedStringArray("4.6", "GL Compatibility")
-config/icon="res://assets/icon.svg"
+config/icon="res://assets/crystal/launcher.png"
 
 [autoload]
 AppConfig="*res://scripts/app_config.gd"
+Analytics="*res://scripts/analytics.gd"
 Store="*res://scripts/store.gd"
 Sound="*res://scripts/sound.gd"
 Ads="*res://scripts/ads.gd"

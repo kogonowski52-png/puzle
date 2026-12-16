@@ -219,6 +219,7 @@ func restricted_request() -> AdRequest:
 	return request
 
 func load_rewarded() -> void:
+	if not AppConfig.feature("rewarded_ads"): return
 	if not initialized or not consent_ready or reward_loading or rewarded != null: return
 	if OS.get_name()=="Android" and not webview_ready:
 		prepare_webview()
@@ -261,6 +262,7 @@ func load_rewarded() -> void:
 	RewardedAdLoader.new().load(AppConfig.ad_id("rewarded"),restricted_request(),callback)
 
 func load_interstitial() -> void:
+	if not AppConfig.feature("automatic_ads"): return
 	if not initialized or not consent_ready or interstitial_loading or interstitial != null: return
 	if OS.get_name()=="Android" and not webview_ready: return
 	interstitial_loading = true
@@ -306,6 +308,7 @@ func show_reward(callback: Callable) -> void:
 		state.closed = true
 		ad.full_screen_content_callback = FullScreenContentCallback.new()
 		ad.destroy()
+		record("Zamknięto reklamę z nagrodą","rewarded_closed")
 		visibility.emit(false)
 		load_rewarded()
 	var presented := {"value":false}
@@ -359,6 +362,7 @@ func show_interstitial(done := Callable()) -> bool:
 		state.closed = true
 		ad.full_screen_content_callback = FullScreenContentCallback.new()
 		ad.destroy()
+		record("Zamknięto reklamę automatyczną","automatic_closed")
 		visibility.emit(false)
 		load_interstitial()
 		if done.is_valid(): done.call_deferred()
@@ -368,6 +372,11 @@ func show_interstitial(done := Callable()) -> bool:
 		presented.value=true
 		record("SDK potwierdziło reklamę automatyczną","automatic_presented")
 		interstitial_presented.emit()
+	var impression := {"recorded":false}
+	full.on_ad_impression = func():
+		if impression.recorded: return
+		impression.recorded = true
+		Analytics.record("interstitial_impression")
 	full.on_ad_dismissed_full_screen_content = cleanup
 	full.on_ad_failed_to_show_full_screen_content = func(error):
 		interstitial_error = describe_error(error)

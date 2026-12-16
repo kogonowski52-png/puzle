@@ -22,15 +22,17 @@ var automatic_id := ""
 var automatic_context: Dictionary = {}
 var active_reward_kind := "other"
 var reward_show_recorded := true
+var automatic_limits := Policy.LIMITS.duplicate()
 
 func _ready() -> void:
+	automatic_limits = Policy.configured(AppConfig.features.get("automatic_limits"))
 	reward_presented.connect(_reward_was_presented)
 	# Let the first game frame and Android activity startup complete first.
 	start_after = Time.get_ticks_msec()/1000.0+1.5
 
 func start_if_allowed() -> void:
 	if adapter != null: return
-	if not AppConfig.ads_allowed():
+	if not AppConfig.ads_allowed() or (not AppConfig.feature("automatic_ads") and not AppConfig.feature("rewarded_ads")):
 		startup_error = "Ads disabled by app configuration"
 		return
 	if OS.get_name() != "Android": return
@@ -59,6 +61,7 @@ func retry() -> void:
 
 func status_text() -> String:
 	var pl: bool = Store.data.settings.language=="pl"
+	if not AppConfig.feature("rewarded_ads"): return "Reklamy z nagrodą są wyłączone." if pl else "Rewarded ads are disabled."
 	if OS.get_name()!="Android": return "Reklamy są dostępne na Androidzie." if pl else "Ads are available on Android."
 	return device_status(pl)
 
@@ -68,7 +71,7 @@ func device_status(pl: bool) -> String:
 		return "Uruchamianie modułu reklam…" if pl else "Starting the ad module…"
 	if fullscreen: return "Reklama jest wyświetlana." if pl else "Ad is being shown."
 	if adapter.rewarded!=null:
-		var wait := maxi(0,ceili(float(Policy.LIMITS.rewarded_cooldown_seconds)-(Time.get_ticks_msec()/1000.0-last_reward)))
+		var wait := maxi(0,ceili(Policy.REWARDED_COOLDOWN-(Time.get_ticks_msec()/1000.0-last_reward)))
 		if wait>0: return ("Kolejna reklama z nagrodą za %d s." if pl else "Next rewarded ad in %d s.") % wait
 		return "Reklama gotowa — pakiet czeka na odbiór." if pl else "Ad ready — claim your rescue pack."
 	if adapter.webview_busy: return "Przygotowywanie WebView…" if pl else "Preparing WebView…"
@@ -91,7 +94,7 @@ func details_text() -> String:
 	var result := "Neon Block Master / "+str(ProjectSettings.get_setting("application/config/version","unknown"))+"\n"
 	result += "Google Mobile Ads / production units\n" if AppConfig.production() else "Google Mobile Ads / test units\n"
 	result += automatic_status_text()+"\n\nRewarded / z nagrodą: "+status_text()+"\n"
-	result += "Automatic policy: session=%d/%d, Plus=%s, limits=%s\n" % [session_automatic,int(Policy.LIMITS.per_session),Store.data.neon_plus or Store.data.ad_free,JSON.stringify(Policy.LIMITS)]
+	result += "Automatic policy: session=%d/%d, Plus=%s, limits=%s\n" % [session_automatic,int(automatic_limits.per_session),Store.data.neon_plus or Store.data.ad_free,JSON.stringify(automatic_limits)]
 	result += "Play ownership resolved: %s\n" % Billing.ownership_known
 	if adapter==null:
 		return result+"Native SDK: "+str(Engine.has_singleton("PoingGodotAdMob"))+"\nWebView bridge: "+str(Engine.has_singleton("NeonWebView"))+"\nUMP bridge: "+str(Engine.has_singleton("NeonConsent"))+"\n"+startup_error
@@ -108,22 +111,26 @@ func details_text() -> String:
 	return result
 
 func reward_available() -> bool:
-	return AppConfig.ads_allowed() and adapter != null and adapter.rewarded != null and not dragging and not fullscreen and Time.get_ticks_msec()/1000-last_reward >= float(Policy.LIMITS.rewarded_cooldown_seconds)
+	return AppConfig.feature("rewarded_ads") and AppConfig.ads_allowed() and adapter != null and adapter.rewarded != null and not dragging and not fullscreen and Time.get_ticks_msec()/1000-last_reward >= Policy.REWARDED_COOLDOWN
 
 func reward_is_loading() -> bool:
 	if adapter!=null and adapter.rewarded!=null: return false
 	return adapter!=null and (adapter.webview_busy or adapter.consent_busy or adapter.initializing or adapter.reward_loading)
 
 func reward_cooldown_seconds() -> int:
-	return maxi(0,ceili(float(Policy.LIMITS.rewarded_cooldown_seconds)-(Time.get_ticks_msec()/1000.0-last_reward)))
+	return maxi(0,ceili(Policy.REWARDED_COOLDOWN-(Time.get_ticks_msec()/1000.0-last_reward)))
 
 func reward(callback: Callable, placement := "other") -> bool:
 	if not reward_available(): return false
-	active_reward_kind=placement if placement in ["rescue","hammer_restart","daily_double","pack","booster_rotate","booster_undo","booster_hammer","booster_shuffle"] else "other"
+	active_reward_kind=placement if placement in ["rescue","hammer_restart","daily_double","pack","chest","booster_rotate","booster_undo","booster_hammer","booster_shuffle"] else "other"
 	reward_show_recorded=false
 	previous_reward_time = last_reward
 	last_reward = Time.get_ticks_msec()/1000
-	adapter.show_reward(callback)
+	var kind := active_reward_kind
+	Analytics.record("rewarded_offer",{"placement":kind})
+	adapter.show_reward(func():
+		Analytics.record("rewarded_completed",{"placement":kind})
+		if callback.is_valid(): callback.call())
 	return true
 
 func add_active_time(delta: float) -> void:
@@ -142,9 +149,9 @@ func automatic_reason(context: Dictionary) -> String:
 	Store.policy_day()
 	var policy_context:=context.duplicate()
 	policy_context["tutorial_complete"]=Store.data.tutorial_done
-	var reason:=Policy.skip_reason(Store.data.monetization,session_automatic,policy_context,Store.data.neon_plus or Store.data.ad_free)
+	var reason:=Policy.skip_reason(Store.data.monetization,session_automatic,policy_context,Store.data.neon_plus or Store.data.ad_free,automatic_limits)
 	if not reason.is_empty(): return reason
-	if not AppConfig.ads_allowed(): return "reklamy wyłączone w konfiguracji / disabled"
+	if not AppConfig.feature("automatic_ads") or not AppConfig.ads_allowed(): return "reklamy wyłączone w konfiguracji / disabled"
 	if not Billing.automatic_entitlement_ready(): return "oczekiwanie na przywrócenie Neon Plus / ownership unresolved"
 	if dragging or fullscreen or not automatic_id.is_empty(): return "inne przejście lub reklama w toku / busy"
 	return ""
@@ -165,8 +172,10 @@ func automatic_status_text() -> String:
 	var state: Dictionary=Store.data.monetization
 	var pl: bool=Store.data.settings.language=="pl"
 	var title: String="Automatyczna" if pl else "Automatic"
-	var progress: String=("Partie %d/%d · Próg czasu wyłączony" if pl else "Runs %d/%d · Time threshold disabled") % [int(state.completed),int(Policy.LIMITS.completed_runs)]
-	var caps: String=("Sesja %d/%d · Dzień %d/%d" if pl else "Session %d/%d · Day %d/%d") % [session_automatic,int(Policy.LIMITS.per_session),int(state.daily_automatic),int(Policy.LIMITS.per_day)]
+	var progress: String=("Partie %d/%d · Próg czasu wyłączony" if pl else "Runs %d/%d · Time threshold disabled") % [int(state.completed),int(automatic_limits.completed_runs)]
+	if float(automatic_limits.active_seconds)>0:
+		progress = ("Partie %d/%d · Gra %d/%d s" if pl else "Runs %d/%d · Play %d/%d s") % [int(state.completed),int(automatic_limits.completed_runs),int(state.active_seconds),int(automatic_limits.active_seconds)]
+	var caps: String= ("Sesja %d/%d · Dzień %d/%d" if pl else "Session %d/%d · Day %d/%d") % [session_automatic,int(automatic_limits.per_session),int(state.daily_automatic),int(automatic_limits.per_day)]
 	if not state.reservations.is_empty(): caps+=(" · rezerwacje: %d" if pl else " · reservations: %d") % state.reservations.size()
 	return "%s\n%s\n%s\n%s\n%s: %s" % [title,progress,caps,automatic_ready_text(),"Ostatnie pominięcie" if pl else "Last skip",last_automatic_skip.left(220)]
 

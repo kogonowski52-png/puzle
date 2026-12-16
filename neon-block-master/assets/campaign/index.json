@@ -1,1 +1,9 @@
-{"chapters":["res://assets/campaign/chapter_01.json"]}
+{
+  "chapters": [
+    "res://assets/campaign/chapter_01.json",
+    "res://assets/campaign/chapter_02.json",
+    "res://assets/campaign/chapter_03.json",
+    "res://assets/campaign/chapter_04.json",
+    "res://assets/campaign/chapter_05.json"
+  ]
+}

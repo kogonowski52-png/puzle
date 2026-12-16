@@ -37,10 +37,14 @@ func run() -> void:
 	store=root.get_node("Store")
 	store.data=store.defaults()
 	var campaigns := Campaign.levels()
-	check(campaigns.size()==10,"chapter has ten data-authored levels")
+	check(campaigns.size()==50 and Campaign.chapters().size()==5,"campaign has fifty levels in five worlds")
+	var distinct_maps: Dictionary = {}
 	for level in campaigns:
 		var board=Board.new()
 		Campaign.begin(board,int(level.id))
+		var geometry := str(level.initial.map(func(row): return row.map(func(cell): return cell!=0)))
+		check(not distinct_maps.has(geometry),"starting geometry is unique")
+		distinct_maps[geometry] = true
 		check(not Campaign.won(board),"level does not begin already won")
 		check(Board.restore(board.snapshot())!=null,"new level save is valid")
 		var moves: Array=[]
@@ -55,10 +59,13 @@ func run() -> void:
 		print("CAMPAIGN LEVEL ",int(level.id)," SOLVED / ",board.moves," moves / ",board.score," points")
 		check(store.complete_campaign(board),"victory is saved atomically")
 		check(not store.complete_campaign(board),"repeated completion callback cannot grant again")
-	check(store.data.campaign.completed.size()==10 and "ion" in store.data.themes,"ten levels unlock ION")
+		check(int(store.data.campaign.stars[str(int(level.id))])==3,"authored route earns three stars")
+		if int(level.id)==10:
+			check("ion" in store.data.themes and int(store.data.campaign.next)==11,"world one preserves ION and unlocks world two")
+	check(store.data.campaign.completed.size()==50 and "ion" in store.data.themes,"five worlds are beatable without purchases")
 	check(store.purchase("ion",-1),"earned theme can actually be selected")
 	store.load_data()
-	check(store.data.theme=="ion" and store.data.campaign.completed.size()==10,"theme and progress persist after reload")
+	check(store.data.theme=="ion" and store.data.campaign.completed.size()==50 and store.data.campaign.stars.size()==50,"theme, rating and progress persist after reload")
 	# First complete player flow, using the real scene and touch controller.
 	store.data=store.defaults()
 	main=load("res://scenes/main.tscn").instantiate()

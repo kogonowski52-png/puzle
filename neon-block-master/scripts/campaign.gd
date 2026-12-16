@@ -1,14 +1,27 @@
 extends RefCounted
 ## Data-driven chapter. Board.place is the only rule engine used for its solutions.
 static var cached: Array = []
-static func levels() -> Array:
-	if cached.is_empty():
+static var cached_chapters: Array = []
+
+static func chapters() -> Array:
+	if cached_chapters.is_empty():
 		var index = JSON.parse_string(FileAccess.get_file_as_string("res://assets/campaign/index.json"))
 		if index is Dictionary:
 			for path in index.get("chapters",[]):
 				var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-				if data is Dictionary: cached.append_array(data.get("levels",[]))
+				if data is Dictionary: cached_chapters.append(data)
+	return cached_chapters
+
+static func levels() -> Array:
+	if cached.is_empty():
+		for chapter in chapters(): cached.append_array(chapter.get("levels",[]))
 	return cached
+
+static func star_rating(board) -> int:
+	var par: int = definition(int(board.campaign.level)).solution.size()
+	if board.campaign.rescue_used or board.moves > par+2: return 1
+	return 3 if board.moves <= par else 2
+
 static func definition(id: int) -> Dictionary:
 	for entry in levels():
 		if int(entry.id)==id: return entry

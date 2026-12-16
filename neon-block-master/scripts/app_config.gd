@@ -3,9 +3,16 @@ extends Node
 ## No birth date or age choice is needed to obtain more permissive advertising.
 const PATH := "res://assets/app_config.json"
 var data: Dictionary = {}
+var features: Dictionary = {}
 func _ready() -> void:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	if parsed is Dictionary: data = parsed
+	var switches = JSON.parse_string(FileAccess.get_file_as_string("res://assets/crystal_features.json"))
+	if switches is Dictionary: features = switches
+
+func feature(key: String) -> bool:
+	return features.get(key,true)==true
+
 func production() -> bool: return data.get("mode","test")=="production"
 func ad_id(kind: String) -> String:
 	return str(data.get("admob",{}).get(kind+"_id",""))

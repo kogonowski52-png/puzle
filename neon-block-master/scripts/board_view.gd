@@ -29,7 +29,10 @@ const PALETTES := {
 	"plasma":[Color("ffe176"),Color("88aaff"),Color("ff77dd"),Color("6dfff1"),Color("c1ff85")],
 	"ion":[Color("ffb64e"),Color("ff6e96"),Color("ae88ff"),Color("63e6fa"),Color("ffe879")],
 	"tidal":[Color("52f5d0"),Color("64c9ff"),Color("919cff"),Color("b2f8ee"),Color("6fe7a2")],
-	"cyber_galaxy":[Color("b59bff"),Color("52eeff"),Color("ff88dc"),Color("8bafff"),Color("d8c0ff")]}
+	"cyber_galaxy":[Color("b59bff"),Color("52eeff"),Color("ff88dc"),Color("8bafff"),Color("d8c0ff")],
+	"prism":[Color("f9a2c2"),Color("e7dd89"),Color("73eacc"),Color("aca3ff"),Color("a4ddff")],
+	"sapphire":[Color("64dcff"),Color("8c96fa"),Color("78e9db"),Color("8eb5ff"),Color("e5c4ff")],
+	"solstice":[Color("ffb289"),Color("ffd76d"),Color("f97cc3"),Color("ac8afa"),Color("7eecda")]}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -49,27 +52,8 @@ func block(rect: Rect2, color: Color, filled := true) -> void:
 		draw_style_box(styles.empty,rect)
 		return
 
-	var outer := PackedVector2Array([
-		Vector2(.12,0),Vector2(.88,0),Vector2(1,.12),Vector2(1,.88),
-		Vector2(.88,1),Vector2(.12,1),Vector2(0,.88),Vector2(0,.12)
-	])
-	for index in outer.size(): outer[index] = rect.position + outer[index]*rect.size
-	var center := rect.get_center()
-	var inner := PackedVector2Array()
-	inner.resize(outer.size())
-	for index in outer.size(): inner[index] = center.lerp(outer[index],.68)
-	draw_colored_polygon(outer,color.darkened(.41))
-	for index in outer.size():
-		var next := (index+1)%outer.size()
-		var tint: float = [.62,.34,-.03,.22,.46,.12,-.19,.32][index]
-		var bevel := color.lightened(tint) if tint>=0 else color.darkened(-tint)
-		draw_colored_polygon(PackedVector2Array([outer[index],outer[next],inner[next],inner[index]]),bevel)
-	draw_colored_polygon(inner,color.darkened(.34))
-	draw_colored_polygon(PackedVector2Array([inner[0],inner[1],inner[2],inner[6]]),color.darkened(.13))
-	draw_colored_polygon(PackedVector2Array([inner[2],inner[3],inner[4],inner[6]]),color.darkened(.27))
-	outer.append(outer[0])
-	draw_polyline(outer,color.lightened(.61),1.25,true)
-	draw_line(outer[0],outer[1],color.lightened(.83),1.7,true)
+	Crystal.draw_gem(self,rect,color)
+
 
 func tray_rect(index: int) -> Rect2:
 	return Rect2(30+index*224,TRAY_Y,212,TRAY_HEIGHT)

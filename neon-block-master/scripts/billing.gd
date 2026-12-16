@@ -2,9 +2,10 @@ extends Node
 ## Only the Android bridge verifies Play-signed purchases. Desktop never simulates payment.
 signal changed
 signal message(code: String)
-const PLUS := "neon_plus"
-const PACK := "rescue_pack_10_20"
-const TACTICAL := "tactical_pack_5_3"
+const Catalog := preload("res://scripts/product_catalog.gd")
+const PLUS := Catalog.PLUS
+const PACK := Catalog.RESCUE
+const TACTICAL := Catalog.TACTICAL
 var active_product := ""
 var native: Object
 var products: Dictionary = {}
@@ -38,18 +39,23 @@ func price(id: String) -> String:
 	return str(products.get(id,{}).get("price",""))
 
 func available(id: String) -> bool:
-	return native!=null and state=="ready" and not busy and products.has(id) and not price(id).is_empty()
+	return AppConfig.feature("play_offers") and native!=null and state=="ready" and not busy and products.has(id) and not price(id).is_empty()
 
 func purchase(id: String, gate: RefCounted, answer: String) -> bool:
-	if not available(id) or not id in [PLUS,PACK,TACTICAL]: return false
+	if not available(id) or not Catalog.PRODUCTS.has(id): return false
 	if gate==null or not gate.accept(answer): return false
 	if id==PLUS and Store.data.neon_plus: return false
 	busy = true
 	active_product=id
+	Analytics.record("purchase_started",{"product":id})
 	Store.purchase_metric(id,"checkout");Store.save()
 	changed.emit()
 	native.buy(id)
 	return true
+
+func refresh_catalog() -> void:
+	if native==null: return
+	native.restore()
 
 func restore() -> void:
 	if native==null:
@@ -68,7 +74,7 @@ func _native_event(payload: String) -> void:
 		"catalog":
 			products.clear()
 			for product in event.get("products",[]):
-				if product is Dictionary and product.get("id","") in [PLUS,PACK,TACTICAL] and product.get("price","") is String:
+				if product is Dictionary and Catalog.PRODUCTS.has(product.get("id","")) and product.get("price","") is String:
 					products[product.id] = product
 		"verified":
 			var id: String = str(event.get("id",""))
@@ -77,7 +83,9 @@ func _native_event(payload: String) -> void:
 			# Save the entitlement and receipt atomically BEFORE asking Play to consume/ack.
 			if Store.apply_verified_purchase(id,receipt):
 				native.finish(receipt)
-				if not already_delivered: message.emit("delivered")
+				if not already_delivered:
+					Analytics.record("purchase_success",{"product":id})
+					message.emit("delivered")
 			else:
 				busy = false
 				message.emit("save_failed")
@@ -86,6 +94,7 @@ func _native_event(payload: String) -> void:
 			# A successful authoritative query can revoke a refunded permanent product.
 			# Offline/error responses never remove a cached entitlement.
 			if event.get("plus",true)==false: Store.revoke_neon_plus()
+			if event.get("permanent") is Array: Store.reconcile_cosmetic_purchases(event.permanent)
 			pending = event.get("pending",false)==true
 			busy = false
 			if restoring: message.emit("restored")
@@ -96,9 +105,16 @@ func _native_event(payload: String) -> void:
 		"pending":
 			busy = false
 			pending = true
+			if not active_product.is_empty():
+				Store.purchase_metric(active_product,"pending")
+				Store.save()
+				active_product = ""
 			message.emit("pending")
 		"cancelled":
-			if not active_product.is_empty(): Store.purchase_metric(active_product,"cancelled");Store.save()
+			if not active_product.is_empty():
+				Analytics.record("purchase_cancelled",{"product":active_product})
+				Store.purchase_metric(active_product,"cancelled")
+				Store.save()
 			active_product=""
 			busy = false
 			message.emit("cancelled")

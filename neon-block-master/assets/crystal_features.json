@@ -1,0 +1,12 @@
+{
+  "automatic_ads": true,
+  "rewarded_ads": true,
+  "play_offers": true,
+  "local_analytics": true,
+  "automatic_limits": {
+    "completed_runs": 3,
+    "active_seconds": 90.0,
+    "per_session": 2,
+    "per_day": 4
+  }
+}

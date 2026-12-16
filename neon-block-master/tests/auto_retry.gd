@@ -6,6 +6,7 @@ func retry_context(mode:String,level:=0) -> Dictionary:
 func run() -> void:
 	await process_frame
 	store=root.get_node("Store");ads=root.get_node("Ads");store.data=store.defaults()
+	ads.automatic_limits = ads.Policy.LEGACY_LIMITS.duplicate()
 	main=load("res://scenes/main.tscn").instantiate();root.add_child(main);await create_timer(1).timeout
 	var old_auto=InterstitialAd._plugin;var old_reward=RewardedAd._plugin;var old_loader=RewardedAdLoader._plugin;var old_adapter=ads.adapter
 	InterstitialAd._plugin=native_auto;RewardedAd._plugin=native_reward;RewardedAdLoader._plugin=native_reward
@@ -105,10 +106,10 @@ func run() -> void:
 	check(ads.fullscreen and called.n==0,"zero active seconds and recent rewarded timestamp do not add an automatic cooldown")
 	native_auto.close();await frames()
 	check(called.n==1,"zero-time automatic advances selected destination exactly once")
-	check(ads.details_text().contains("2.1.0") and ads.automatic_status_text().contains("Próg czasu wyłączony") and ads.details_text().contains("Rewarded"),"diagnostics identify new version and disabled time threshold")
+	check(ads.details_text().contains(str(ProjectSettings.get_setting("application/config/version"))) and ads.automatic_status_text().contains("Próg czasu wyłączony") and ads.details_text().contains("Rewarded"),"diagnostics identify new version and disabled time threshold")
 	check(ads.automatic_status_text().contains("/4") and ads.automatic_status_text().contains("/8"),"status exposes both automatic budgets")
 	# Old saved skip reasons must not falsely report a time requirement after updating.
-	store.data.monetization.last_skip="za mało czasu / not enough active time";var kept_coins:int=int(store.data.coins);store.save();store.load_data()
+	store.data.monetization.erase("crystal_limits");store.data.monetization.last_skip="za mało czasu / not enough active time";var kept_coins:int=int(store.data.coins);store.save();store.load_data()
 	check(not ads.last_automatic_skip.contains("za mało czasu") and store.data.coins==kept_coins,"upgrade removes stale time skip without changing progress")
 	# Two real authored early-level wins now use ordinary rules after the tutorial.
 	main.menu();main.model=null;store.data=store.defaults();ads.session_automatic=0;preload_auto(70)

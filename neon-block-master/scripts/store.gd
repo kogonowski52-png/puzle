@@ -4,16 +4,18 @@ const BoosterRules=preload("res://scripts/booster_rules.gd")
 const Board = preload("res://scripts/board.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const AdPolicy = preload("res://scripts/ad_policy.gd")
+const Catalog = preload("res://scripts/product_catalog.gd")
+const Progress = preload("res://scripts/crystal_progress.gd")
 const PATH := "user://progress.json"
 var data: Dictionary
 var save_ok := true
 
 func defaults() -> Dictionary:
-	return {"version":1,"tactical":BoosterRules.inventory_defaults(),"booster_metrics":BoosterRules.metrics_defaults(),"purchase_metrics":{},"monetization":AdPolicy.defaults(),"coins":0,"themes":["neon"],"theme":"neon","effects":["spark"],"effect":"spark",
+	return {"version":1,"tactical":BoosterRules.inventory_defaults(),"booster_metrics":BoosterRules.metrics_defaults(),"purchase_metrics":{},"monetization":AdPolicy.defaults(),"coins":0,"crystals":0,"crystal_progress":Progress.defaults(),"themes":["neon"],"theme":"neon","effects":["spark"],"effect":"spark",
 		"settings":{"sound":true,"music":true,"vibration":true,"language":"pl"},
 		"best":{"classic":0,"time":0,"daily":0},"stats":{"games":0,"moves":0,"lines":0,"points":0},
 		"daily":{},"login":"","session":{},"ad_free":false,"lab_charges":0,"result_bonus":{},"age_band":"unknown","age_choice_made":false,
-		"boosts":{"hammer":1,"shuffle":2},"boost_receipts":[],"neon_plus":false,"billing_receipts":[],"tutorial_done":false,"campaign":{"next":1,"completed":[],"session":{}},"tester":{"levels":{},"rescue":{"offers":0,"clicks":0,"shown":0,"awarded":0,"available_offers":0},"hammer_restart":{"offers":0,"clicks":0,"shown":0,"awarded":0}}}
+		"boosts":{"hammer":1,"shuffle":2},"boost_receipts":[],"neon_plus":false,"billing_receipts":[],"tutorial_done":false,"campaign":{"next":1,"completed":[],"session":{},"stars":{}},"tester":{"levels":{},"rescue":{"offers":0,"clicks":0,"shown":0,"awarded":0,"available_offers":0},"hammer_restart":{"offers":0,"clicks":0,"shown":0,"awarded":0}}}
 
 func _ready() -> void:
 	load_data()
@@ -22,17 +24,21 @@ func validate(value: Variant) -> bool:
 	if not value is Dictionary or value.get("version",0) != 1: return false
 	if not value.get("coins") is float and not value.get("coins") is int: return false
 	if value.coins < 0 or value.coins > 1000000000: return false
+	var crystals = value.get("crystals",0)
+	if not _number(crystals) or int(crystals)!=crystals: return false
 	for k in ["themes","effects"]:
 		if not value.get(k) is Array or value[k].size() > 20: return false
 		for entry in value[k]:
 			if not entry is String: return false
-	if not value.get("theme") in ["neon","aurora","sunset","plasma","cyber_galaxy","ion","tidal"] or not value.get("effect") in ["spark","orbit","nova"]: return false
+	if not (value.get("theme") in ["neon","aurora","sunset","plasma","cyber_galaxy","ion","tidal"] or Catalog.PREMIUM_THEMES.has(value.get("theme"))): return false
+	if not value.get("effect") in ["spark","orbit","nova"]: return false
 	if not value.theme in value.themes or not value.effect in value.effects: return false
 	for k in ["settings","best","stats","daily","session"]:
 		if not value.get(k) is Dictionary: return false
 	for k in ["sound","music","vibration"]:
 		if not value.settings.get(k) is bool: return false
 	if not value.settings.get("language") in ["pl","en"]: return false
+	if not value.settings.get("reduced_motion",false) is bool: return false
 	for k in ["classic","time","daily"]:
 		if not _number(value.best.get(k)): return false
 	for k in ["games","moves","lines","points"]:
@@ -40,6 +46,7 @@ func validate(value: Variant) -> bool:
 	for k in value.daily:
 		if not k is String or not value.daily[k] is bool: return false
 	if not value.get("login") is String or not value.get("ad_free") is bool: return false
+	if not Progress.valid(value.get("crystal_progress",Progress.defaults())): return false
 	if not value.get("age_band","unknown") in ["unknown","under_13","13_15","16_17","18_plus"]: return false
 	if not value.get("age_choice_made",false) is bool: return false
 	var tactical=value.get("tactical",BoosterRules.inventory_defaults())
@@ -53,9 +60,9 @@ func validate(value: Variant) -> bool:
 		for key in ["offers","clicks","shown","awarded","used"]:
 			if not _number(booster_metrics[kind].get(key)): return false
 	var purchases=value.get("purchase_metrics",{})
-	if not purchases is Dictionary or purchases.size()>3: return false
+	if not purchases is Dictionary or purchases.size()>Catalog.PRODUCTS.size(): return false
 	for id in purchases:
-		if not id in ["neon_plus","rescue_pack_10_20","tactical_pack_5_3"] or not purchases[id] is Dictionary: return false
+		if not Catalog.PRODUCTS.has(id) or not purchases[id] is Dictionary: return false
 		for key in purchases[id]:
 			if not key in ["views","opened","checkout","confirmed","cancelled","pending"] or not _number(purchases[id][key]): return false
 	var boosts = value.get("boosts",{"hammer":1,"shuffle":2})
@@ -85,6 +92,11 @@ func validate(value: Variant) -> bool:
 	if not campaign.get("completed") is Array or campaign.completed.size()>Campaign.levels().size(): return false
 	for id in campaign.completed:
 		if not _number(id) or int(id)!=id or Campaign.definition(int(id)).is_empty(): return false
+	var stars = campaign.get("stars",{})
+	if not stars is Dictionary or stars.size()>Campaign.levels().size(): return false
+	for id in stars:
+		if not id is String or not id.is_valid_int() or not campaign.completed.any(func(done): return int(done)==int(id)): return false
+		if not _number(stars[id]) or int(stars[id])!=stars[id] or stars[id]<1 or stars[id]>3: return false
 	var restart_receipts = campaign.get("hammer_restart_receipts",[])
 	if not restart_receipts is Array or restart_receipts.size()>128: return false
 	for receipt in restart_receipts:
@@ -121,9 +133,12 @@ func load_data() -> void:
 		if validate(parsed):
 			data = defaults()
 			data.merge(parsed,true)
+			data.campaign.get_or_add("stars",{})
 			# Older policies could leave a misleading time/level skip in diagnostics.
 			var previous_skip: String=str(data.monetization.get("last_skip",""))
-			if previous_skip.contains("za mało czasu") or previous_skip.contains("not enough active time") or previous_skip.contains("poziomy 1–3"): data.monetization.erase("last_skip")
+			if not data.monetization.has("crystal_limits") and (previous_skip.contains("za mało czasu") or previous_skip.contains("not enough active time") or previous_skip.contains("poziomy 1–3")):
+				data.monetization.erase("last_skip")
+			data.monetization.crystal_limits = true
 			if not parsed.has("tutorial_done"): data.tutorial_done = int(data.stats.moves)>0
 			unlock_daily_theme()
 			var next := Campaign.next_level(data.campaign.completed)
@@ -156,12 +171,71 @@ func today() -> String:
 	return Time.get_date_string_from_system()
 
 func login_reward() -> int:
-	# Local clock only: no claim of server-backed anti-cheat.
-	if data.login >= today(): return 0
-	data.login = today()
+	var date := today()
+	var last: String = data.login
+	if not last.is_empty() and date<=last: return 0
+	var before := data.duplicate(true)
+	var progress: Dictionary = data.crystal_progress
+	var successive := last.length()==10 and Progress.day_index(date)==Progress.day_index(last)+1
+	progress.streak = int(progress.streak)+1 if successive else 1
+	progress.best_streak = maxi(int(progress.best_streak),int(progress.streak))
+	data.login = date
 	data.coins += 15
-	save()
-	return 15
+	if save(): return 15
+	data = before
+	return 0
+
+func update_week() -> void:
+	var progress: Dictionary = data.crystal_progress
+	var week := Progress.week_index(today())
+	if week>int(progress.week):
+		progress.week = week
+		progress.week_runs = 0
+		progress.week_claimed = false
+
+func reward_ready(id: String) -> bool:
+	var progress: Dictionary = data.crystal_progress
+	match id:
+		"weekly": return int(progress.week_runs)>=Progress.WEEK_TARGET and not progress.week_claimed
+		"chapter": return data.campaign.completed.any(func(id): return int(id)==10) and not progress.chapter_claimed
+		"streak": return int(progress.best_streak)>=7 and not progress.streak_claimed
+		"season": return today().left(7)>str(progress.get("season_claimed","")) and season_stamps()>=Progress.SEASON_TARGET
+	return false
+
+func claim_progress_reward(id: String) -> bool:
+	update_week()
+	if not reward_ready(id): return false
+	var before := data.duplicate(true)
+	if id=="season":
+		data.crystal_progress.season_claimed = today().left(7)
+	else:
+		data.crystal_progress["week_claimed" if id=="weekly" else id+"_claimed"] = true
+	data.coins += Progress.REWARDS[id]
+	if save(): return true
+	data = before
+	return false
+
+func season_stamps() -> int:
+	var prefix := today().left(7)+"-"
+	var count := 0
+	for date in data.daily:
+		if date.begins_with(prefix) and date<=today() and data.daily[date]: count += 1
+	return count
+
+func rewarded_chest_available(date: String) -> bool:
+	return date==today() and date>str(data.crystal_progress.get("ad_chest_day",""))
+
+func claim_rewarded_chest(date: String) -> bool:
+	if date>today() or date<=str(data.crystal_progress.get("ad_chest_day","")): return false
+	var before := data.duplicate(true)
+	data.crystal_progress.ad_chest_day = date
+	data.coins += 25
+	if save(): return true
+	data = before
+	return false
+
+func player_level() -> int:
+	return 1 + floori(sqrt(float(data.stats.games)*.5+float(data.campaign.completed.size())))
 
 func daily_reward(date: String) -> int:
 	if data.daily.get(date,false): return 0
@@ -198,30 +272,53 @@ func valid_billing_receipt(receipt: Variant) -> bool:
 	return true
 
 func apply_verified_purchase(product: String, receipt: String) -> bool:
-	if not product in ["neon_plus","rescue_pack_10_20","tactical_pack_5_3"] or not valid_billing_receipt(receipt): return false
+	var offer: Dictionary = Catalog.PRODUCTS.get(product,{})
+	if offer.is_empty() or not valid_billing_receipt(receipt): return false
 	var duplicate: bool = receipt in data.billing_receipts
-	if duplicate and product!="neon_plus": return true
+	if duplicate and not offer.get("permanent",false): return true
 	if not duplicate and data.billing_receipts.size()>=10000: return false
-	if product=="rescue_pack_10_20" and (data.boosts.hammer>999999990 or data.boosts.shuffle>999999980): return false
-	if product=="tactical_pack_5_3" and (data.tactical.rotate>999999995 or data.tactical.undo>999999997): return false
+
 	var before := data.duplicate(true)
-	if product=="neon_plus":
+	if product==Catalog.PLUS:
 		data.neon_plus = true
 		data.ad_free = true
-		if not "cyber_galaxy" in data.themes: data.themes.append("cyber_galaxy")
-		if not "nova" in data.effects: data.effects.append("nova")
-	elif product=="tactical_pack_5_3":
-		data.tactical.rotate+=5
-		data.tactical.undo+=3
-	else:
-		data.boosts.hammer += 10
-		data.boosts.shuffle += 20
+	for theme in offer.get("themes",[]):
+		if not theme in data.themes: data.themes.append(theme)
+	for effect in offer.get("effects",[]):
+		if not effect in data.effects: data.effects.append(effect)
+	for group in ["boosts","tactical"]:
+		for item in offer.get(group,{}):
+			data[group][item] += offer[group][item]
+	data.crystals += int(offer.get("crystals",0))
 	if not duplicate:
 		data.billing_receipts.append(receipt)
 		purchase_metric(product,"confirmed")
 	if save(): return true
 	data = before
 	return false
+
+func select_crystal_theme(id: String) -> bool:
+	var offer: Dictionary = Catalog.PREMIUM_THEMES.get(id,{})
+	if offer.is_empty(): return false
+	var before := data.duplicate(true)
+	if not id in data.themes:
+		var price := int(offer.price)
+		if price<=0 or int(data.crystals)<price: return false
+		data.crystals -= price
+		data.themes.append(id)
+	data.theme = id
+	if save(): return true
+	data = before
+	return false
+
+func reconcile_cosmetic_purchases(owned: Array) -> void:
+	var before := data.duplicate(true)
+	for product in [Catalog.STARTER,Catalog.SEASONAL]:
+		if product in owned: continue
+		for theme in Catalog.PRODUCTS[product].themes:
+			data.themes.erase(theme)
+			if data.theme==theme: data.theme = "neon"
+	if data!=before and not save(): data=before
 
 func revoke_neon_plus() -> bool:
 	if not data.neon_plus: return true
@@ -335,6 +432,8 @@ func complete_campaign(board) -> bool:
 	if not data.campaign.completed.any(func(done): return int(done)==id):
 		data.campaign.completed.append(id)
 		data.coins += 20
+	var ratings: Dictionary = data.campaign.get_or_add("stars",{})
+	ratings[str(id)] = maxi(int(ratings.get(str(id),0)),Campaign.star_rating(board))
 	data.campaign.next = Campaign.next_level(data.campaign.completed)
 	var reward: String = Campaign.definition(id).get("reward_theme","")
 	if not reward.is_empty() and not reward in data.themes: data.themes.append(reward)
@@ -422,11 +521,13 @@ func record_completed_run(key: String) -> void:
 	state.completed_ids.append(key)
 	while state.completed_ids.size()>256: state.completed_ids.pop_front()
 	state.completed=mini(1000000000,int(state.completed)+1)
+	update_week()
+	data.crystal_progress.week_runs = mini(Progress.WEEK_TARGET,int(data.crystal_progress.week_runs)+1)
 
 func metric(kind: String) -> void:
 	var values: Dictionary = data.monetization.metrics
-	if not values.has(kind): kind="other"
-	values[kind]=mini(1000000000,int(values[kind])+1)
+	if not values.has(kind) and kind!="chest": kind="other"
+	values[kind]=mini(1000000000,int(values.get(kind,0))+1)
 
 func reset_fullscreen_gate() -> void:
 	data.monetization.active_seconds=0.0

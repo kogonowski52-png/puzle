@@ -13,6 +13,7 @@ func check(value: bool, message: String) -> void:
 		printerr("FAIL CRYSTAL: "+message)
 
 func run() -> void:
+	await create_timer(.2).timeout
 	var store := root.get_node("Store")
 	var ads := root.get_node("Ads")
 	var billing := root.get_node("Billing")

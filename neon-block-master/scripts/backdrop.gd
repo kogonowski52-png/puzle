@@ -1,23 +1,24 @@
 extends Control
+
+const CAVERN := preload("res://assets/crystal/observatory.webp")
 var time := 0.0
 var motion := true
-func _ready() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 func _process(delta: float) -> void:
 	if motion:
 		time += delta
 		queue_redraw()
+
 func _draw() -> void:
-	draw_texture_rect(preload("res://assets/backdrop.png"),Rect2(Vector2.ZERO,size if size.x>0 else Vector2(720,1280)),false)
-	if Store.data.theme=="cyber_galaxy":
-		draw_rect(Rect2(Vector2.ZERO,size if size.x>0 else Vector2(720,1280)),Color(.025,.02,.09,.9))
-		for layer in 6:
-			draw_circle(Vector2(575,215),float(220-layer*28),Color(.4,.18,.8,.025))
-			draw_circle(Vector2(90,1010),float(210-layer*27),Color(.08,.6,.8,.025))
-		draw_arc(Vector2(595,220),92,0,TAU,64,Color(.7,.55,1,.2),2,true)
-		draw_arc(Vector2(595,220),114,.2,PI+1,48,Color(.3,.85,1,.16),2,true)
-		for star in 36:
-			var point := Vector2(fmod(star*173.3+17,720),fmod(star*117.7+time*2,1280))
-			draw_circle(point,1.6,Color(.8,.73,1,.2+.12*sin(time+star)))
-	for i in 22:
-		var p := Vector2(fmod(i*137.1+29,720),fmod(i*91.7+time*(3+i%3),1280))
-		draw_circle(p,1 if i%3 else 2,Color(.45,.75,1,.13+.08*sin(time+i)))
+	var area := size if size.x>0 else Vector2(720,1280)
+	var ratio := maxf(area.x/CAVERN.get_width(),area.y/CAVERN.get_height())
+	var art_size := CAVERN.get_size()*ratio
+	var glow := Color(.27,.29,.48) if Store.data.theme != "cyber_galaxy" else Color(.36,.26,.61)
+	draw_texture_rect(CAVERN,Rect2((area-art_size)/2,art_size),false,glow)
+	draw_rect(Rect2(Vector2.ZERO,area),Color(.018,.029,.071,.68))
+	for i in 25:
+		var position := Vector2(fposmod(i*137.1+29,720)/720*area.x,fposmod(i*91.7+time*(2+i%3),1280)/1280*area.y)
+		draw_circle(position,1.0 if i%3 else 1.8,Color(.64,.77,1,.20+.09*sin(time+i)))

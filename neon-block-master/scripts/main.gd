@@ -4,9 +4,10 @@ const Board = preload("res://scripts/board.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const View = preload("res://scripts/board_view.gd")
 const Backdrop = preload("res://scripts/backdrop.gd")
+const Crystal = preload("res://scripts/crystal_style.gd")
 const WHITE := Color("eff3ff")
-const MUTED := Color("889ab9")
-const CYAN := Color("63e8e0")
+const MUTED := Color("a9b8d7")
+const CYAN := Color("87eaff")
 const PURPLE := Color("b79aff")
 var stage: Control
 var background: Control
@@ -54,6 +55,7 @@ var booster_focus := "rotate"
 var booster_offer: Button
 var booster_status: Label
 var premium_seen: Array=[]
+var shop_from_reward := false
 
 func t(pl: String, en: String) -> String:
 	return pl if Store.data.settings.language == "pl" else en
@@ -92,9 +94,9 @@ func _ready() -> void:
 		if not active: campaign_ad_attempt = ""
 		if active and screen == "game": pause_game()
 		elif screen == "result": result_screen())
-	label(ui,"NEON",64,Vector2(40,440),Vector2(640,100),CYAN,true)
-	label(ui,"BLOCK MASTER",36,Vector2(40,535),Vector2(640,65),WHITE,true)
-	label(ui,t("ROZDZIAŁ 1 · PIERWSZE ŚWIATŁO","CHAPTER 1 · FIRST LIGHT"),16,Vector2(40,628),Vector2(640,40),MUTED)
+	artwork(ui, Rect2(0,125,720,1080))
+	display_title("Neon Block Master", 46, Rect2(24,60,672,90))
+	label(ui,"CRYSTAL EDITION",20,Vector2(40,148),Vector2(640,40),Crystal.GOLD,true)
 	var tween := create_tween()
 	ui.modulate.a = 0
 	tween.tween_property(ui,"modulate:a",1.0,.25)
@@ -148,13 +150,14 @@ func button(parent: Node, text: String, rect: Rect2, action: Callable, primary :
 	b.size = rect.size
 	b.add_theme_font_override("font",bold)
 	b.add_theme_font_size_override("font_size",22)
-	b.add_theme_color_override("font_color",Color("081a28") if primary else WHITE)
+	b.add_theme_color_override("font_color",Crystal.GOLD if primary else WHITE)
 	b.add_theme_color_override("font_disabled_color",MUTED)
-	b.add_theme_color_override("font_hover_color",Color("081a28") if primary else CYAN)
-	b.add_theme_stylebox_override("normal",style(CYAN if primary else Color("14283e"),CYAN if primary else Color("2d4761"),mini(28,int(rect.size.y/2))))
-	b.add_theme_stylebox_override("hover",style(CYAN.lightened(.1) if primary else Color("203b55"),CYAN,mini(28,int(rect.size.y/2))))
-	b.add_theme_stylebox_override("pressed",style(Color("43b9bd") if primary else Color("233959"),PURPLE,mini(28,int(rect.size.y/2))))
-	b.add_theme_stylebox_override("disabled",style(Color("101c2d"),Color("263a4e"),mini(28,int(rect.size.y/2))))
+	b.add_theme_color_override("font_hover_color",Color("fff0d3") if primary else CYAN)
+	b.add_theme_color_override("font_pressed_color",WHITE)
+	b.add_theme_stylebox_override("normal",Crystal.surface(Crystal.ACTION if primary else Crystal.CONTROL))
+	b.add_theme_stylebox_override("hover",Crystal.surface(Crystal.ACTION_HOVER if primary else Crystal.CONTROL_HOVER))
+	b.add_theme_stylebox_override("pressed",Crystal.surface(Crystal.ACTION_PRESSED if primary else Crystal.CONTROL_HOVER))
+	b.add_theme_stylebox_override("disabled",Crystal.surface(Crystal.DISABLED))
 	b.add_theme_stylebox_override("focus",style(Color(0,0,0,0),PURPLE))
 	b.disabled = disabled
 	b.pressed.connect(func():
@@ -168,7 +171,7 @@ func panel(parent: Node, rect: Rect2) -> Panel:
 	var p := Panel.new()
 	p.position = rect.position
 	p.size = rect.size
-	p.add_theme_stylebox_override("panel",style(Color("101a30"),Color("273550")))
+	p.add_theme_stylebox_override("panel",Crystal.surface(Crystal.CARD))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
 	return p
@@ -196,9 +199,29 @@ func change(next: String) -> void:
 	ui.modulate.a = 0
 	create_tween().tween_property(ui,"modulate:a",1.0,.18)
 
+func artwork(parent: Node, rect: Rect2) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = Crystal.OBSERVATORY
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.position = rect.position
+	art.size = rect.size
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(art)
+	return art
+
+func display_title(text: String, font_size: int, rect: Rect2) -> Label:
+	var title := label(ui,text,font_size,rect.position,rect.size,WHITE)
+	title.add_theme_font_override("font",Crystal.DISPLAY)
+	title.add_theme_constant_override("outline_size",6)
+	title.add_theme_color_override("font_outline_color",Color("0a1026"))
+	return title
+
 func header(title: String, subtitle := "") -> void:
-	button(ui,"‹",Rect2(44,60,68,68),menu)
-	label(ui,title,30,Vector2(130,60),Vector2(460,68),WHITE,true)
+	var exit_action := leave_shop if screen in ["shop","premium"] else menu
+	if screen == "parent_gate": exit_action = premium_shop
+	button(ui,"‹",Rect2(44,60,68,68),exit_action).tooltip_text = t("Wróć","Back")
+	display_title(title,29,Rect2(130,60,460,68))
 	if not subtitle.is_empty(): label(ui,subtitle,17,Vector2(44,142),Vector2(632,42),MUTED)
 
 func can_resume() -> bool:
@@ -206,31 +229,61 @@ func can_resume() -> bool:
 	return not saved.is_empty() and not saved.get("ended",true)
 
 func menu() -> void:
+	shop_from_reward = false
 	change("menu")
-	label(ui,"NEON BLOCK MASTER",17,Vector2(38,35),Vector2(440,32),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
-	label(ui,"◈ "+str(int(Store.data.coins)),21,Vector2(488,35),Vector2(190,32),WHITE,true,HORIZONTAL_ALIGNMENT_RIGHT)
-	var icon := Sprite2D.new()
-	icon.texture = preload("res://assets/icon.svg")
-	icon.position = Vector2(270,125)
-	icon.centered = false
-	icon.scale = Vector2.ONE*(180.0/512.0)
-	ui.add_child(icon)
-	var tw := create_tween().set_loops().bind_node(icon)
-	tw.tween_property(icon,"position:y",115.0,1.8).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(icon,"position:y",125.0,1.8).set_trans(Tween.TRANS_SINE)
-	label(ui,"NEON",66,Vector2(40,326),Vector2(640,82),WHITE,true)
-	label(ui,"BLOCK MASTER",30,Vector2(40,406),Vector2(640,46),CYAN,true)
-	label(ui,t("Rozdział 1 • Pierwsze światło","Chapter 1 • First light"),19,Vector2(40,465),Vector2(640,38),MUTED)
+	artwork(ui,Rect2(0,83,720,1080))
+	panel(ui,Rect2(38,28,185,51))
+	label(ui,"◈  "+str(int(Store.data.coins)),20,Vector2(50,28),Vector2(161,51),Crystal.GOLD,true)
+	button(ui,t("Ustawienia","Settings"),Rect2(518,28,164,51),settings).add_theme_font_size_override("font_size",16)
+	display_title("Neon Block Master",48,Rect2(25,92,670,77))
+	label(ui,"C R Y S T A L   E D I T I O N",18,Vector2(40,159),Vector2(640,42),Crystal.GOLD,true)
 	var next := next_campaign_level()
-	button(ui,t("Graj — poziom %d  →","Play — level %d  →") % next,Rect2(48,538,624,92),play_campaign,true).add_theme_font_size_override("font_size",27)
-	button(ui,t("Inne tryby • Classic / Time Attack","More modes • Classic / Time Attack"),Rect2(48,650,624,70),modes).add_theme_font_size_override("font_size",20)
-	button(ui,t("Wyzwanie dnia","Daily challenge"),Rect2(48,756,300,88),daily_screen)
-	button(ui,t("Sklep","Shop"),Rect2(372,756,300,88),shop)
-	button(ui,t("Pomocnicy  •  %d / %d","Boosters  •  %d / %d") % [Store.data.boosts.hammer,Store.data.boosts.shuffle],Rect2(48,870,624,82),func(): boosters(false))
-	button(ui,t("Statystyki","Statistics"),Rect2(48,978,300,72),stats)
-	button(ui,t("Ustawienia","Settings"),Rect2(372,978,300,72),settings)
-	button(ui,t("Jak grać • Prywatność","How to play • Privacy"),Rect2(48,1100,624,58),info)
-	if OS.has_feature("ads_test"): label(ui,t("TEST %s • reklamy demonstracyjne Google","TEST %s • Google demo advertisements") % str(ProjectSettings.get_setting("application/config/version")),15,Vector2(36,1200),Vector2(648,30),MUTED)
+	button(ui,t("Graj — poziom %d  →","Play — level %d  →") % next,Rect2(66,660,588,92),play_campaign,true).add_theme_font_size_override("font_size",28)
+	button(ui,t("Mapa kampanii","Campaign map"),Rect2(42,785,310,78),campaign_map)
+	button(ui,t("Classic i Time Attack","Classic & Time Attack"),Rect2(368,785,310,78),modes).add_theme_font_size_override("font_size",19)
+	button(ui,t("Wyzwanie dnia","Daily challenge"),Rect2(42,881,310,78),daily_screen)
+	button(ui,t("Sklep","Shop"),Rect2(368,881,310,78),shop)
+	button(ui,t("Pomocnicy","Boosters"),Rect2(42,977,310,68),func(): boosters(false))
+	button(ui,t("Statystyki","Statistics"),Rect2(368,977,310,68),stats)
+	button(ui,t("Jak grać i prywatność","How to play & privacy"),Rect2(154,1085,412,62),info).add_theme_font_size_override("font_size",17)
+	if OS.has_feature("ads_test"):
+		label(ui,t("Reklamy demonstracyjne Google","Google demo advertisements"),15,Vector2(36,1175),Vector2(648,30),MUTED)
+
+func campaign_map() -> void:
+	change("campaign_map")
+	var art := artwork(ui,Rect2(0,46,720,1150))
+	art.modulate = Color(.43,.48,.68,.78)
+	header(t("Mapa kampanii","Campaign map"))
+	var next := next_campaign_level()
+	label(ui,t("PIERWSZE ŚWIATŁO","FIRST LIGHT"),18,Vector2(44,137),Vector2(632,45),Crystal.GOLD,true)
+	var track := Line2D.new()
+	track.default_color = Color("7d7bb5")
+	track.width = 3
+	track.joint_mode = Line2D.LINE_JOINT_ROUND
+	ui.add_child(track)
+	var levels := Campaign.levels()
+	var completed: Array = Store.data.campaign.completed
+	for index in levels.size():
+		var entry: Dictionary = levels[index]
+		var id := int(entry.id)
+		var center := Vector2(151 + [0,74,132,203,280][index%5],244+index*92) if index<5 else Vector2(151+[280,203,132,74,0][index%5],244+index*92)
+		track.add_point(center)
+		var done := completed.any(func(level): return int(level)==id)
+		var marker := str(id)+"  ✓" if done else str(id)
+		var level_button := button(ui,marker,Rect2(center-Vector2(53,34),Vector2(106,68)),func():
+			if id==next: play_campaign()
+			else: request_campaign_replay(id),id==next,not done and id!=next)
+		level_button.tooltip_text = entry.title[Store.data.settings.language]
+	label(ui,t("✓ Ukończone   ·   Pozostałe poziomy odblokowujesz po kolei","✓ Complete   ·   Unlock levels in order"),16,Vector2(36,1188),Vector2(648,46),MUTED)
+
+func request_campaign_replay(id: int) -> void:
+	var session: Dictionary = Store.data.campaign.session
+	if not session.is_empty() and not session.get("ended", true):
+		modal(t("Powtórzyć poziom?","Replay this level?"),t("Powtórka zastąpi obecną próbę kampanii.","Replaying replaces your current campaign attempt."),[
+			[t("Powtórz poziom","Replay level"),func(): start_campaign(id)],
+			[t("Anuluj","Cancel"),func(): clear_nodes(overlay)]])
+	else:
+		start_campaign(id)
 
 func modes() -> void:
 	change("modes")
@@ -292,19 +345,20 @@ func game_screen() -> void:
 	if view.model!=model: view.reset_effects()
 	view.model = model
 	view.active = true
+	panel(ui,Rect2(36,82,648,94))
 	if model.mode=="campaign":
 		var definition := Campaign.definition(int(model.campaign.level))
 		label(ui,t("POZIOM %d · ","LEVEL %d · ") % int(model.campaign.level)+definition.title[Store.data.settings.language],22,Vector2(38,26),Vector2(560,45),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
-		button(ui,"Ⅱ",Rect2(614,34,68,68),pause_game)
-		score_label = label(ui,str(model.score),29,Vector2(38,92),Vector2(180,48),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
+		button(ui,"Ⅱ",Rect2(614,22,68,56),pause_game)
+		score_label = label(ui,str(model.score),33,Vector2(58,103),Vector2(180,48),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
 		sub_label = label(ui,"",18,Vector2(216,85),Vector2(460,88),WHITE)
 		sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	else:
-		label(ui,"NEON / "+model.mode.to_upper(),16,Vector2(38,28),Vector2(470,28),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
-		button(ui,"Ⅱ",Rect2(614,34,68,68),pause_game).tooltip_text = t("Pauza","Pause")
-		label(ui,t("WYNIK","SCORE"),13,Vector2(38,70),Vector2(300,25),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
-		score_label = label(ui,str(model.score),48,Vector2(34,91),Vector2(340,59),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
-		label(ui,t("REKORD","BEST"),13,Vector2(408,69),Vector2(164,25),MUTED)
+		label(ui,model.mode.replace("time","time attack").to_upper(),16,Vector2(38,28),Vector2(470,28),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
+		button(ui,"Ⅱ",Rect2(614,22,68,56),pause_game).tooltip_text = t("Pauza","Pause")
+		label(ui,t("WYNIK","SCORE"),13,Vector2(58,85),Vector2(300,25),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
+		score_label = label(ui,str(model.score),40,Vector2(58,105),Vector2(340,55),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
+		label(ui,t("REKORD","BEST"),13,Vector2(408,86),Vector2(164,25),MUTED)
 		label(ui,str(int(Store.data.best[model.mode])),27,Vector2(408,98),Vector2(164,43),PURPLE,true)
 		sub_label = label(ui,"",16,Vector2(36,151),Vector2(648,27),CYAN)
 	game_instruction = label(ui,t("Przeciągnij figurę. Puść na podświetlonych polach.","Drag a block. Release on the highlighted cells."),17,Vector2(36,855),Vector2(648,64),MUTED)
@@ -651,16 +705,24 @@ func stats() -> void:
 	var values := [t("Ukończone gry","Completed games")+": "+str(int(s.games)),t("Ułożone figury","Blocks placed")+": "+str(int(s.moves)),t("Usunięte linie","Lines cleared")+": "+str(int(s.lines)),t("Łączne punkty","Lifetime points")+": "+str(int(s.points))]
 	for i in values.size(): label(ui,values[i],22,Vector2(70,780+i*76),Vector2(580,52),WHITE,false,HORIZONTAL_ALIGNMENT_LEFT)
 
+func leave_shop() -> void:
+	if shop_from_reward:
+		shop_from_reward = false
+		campaign_result()
+	else:
+		menu()
+
 func shop() -> void:
 	change("shop")
-	header(t("Twój neonowy styl","Make it yours"))
+	header(t("Kolekcja kryształów","Crystal collection"))
 	shop_tabs("themes")
 	var items := [["neon","NEON ORIGINAL",0,false,CYAN],["aurora","AURORA",120,false,Color("9df6c4")],["sunset","SUNSET",180,false,Color("ffb280")],["spark",t("Efekt: Iskry","Effect: Sparks"),0,true,PURPLE],["orbit",t("Efekt: Orbity","Effect: Orbits"),90,true,PURPLE]]
 	for i in items.size():
 		var item: Array = items[i]
 		var y := 210+i*155
 		panel(ui,Rect2(44,y,632,133))
-		label(ui,"◆  "+item[1],22,Vector2(70,y+16),Vector2(550,43),item[4],true,HORIZONTAL_ALIGNMENT_LEFT)
+		label(ui,item[1],21,Vector2(70,y+12),Vector2(568,42),item[4],true,HORIZONTAL_ALIGNMENT_LEFT)
+		if not item[3]: theme_preview(item[0],Rect2(70,y+58,308,52))
 		var owned: bool = item[0] in Store.data["effects" if item[3] else "themes"]
 		var selected: bool = Store.data["effect" if item[3] else "theme"] == item[0]
 		var text := t("Aktywny ✓","Active ✓") if selected else (t("Wybierz","Select") if owned else str(item[2])+" ◈")
@@ -681,7 +743,7 @@ func premium_shop() -> void:
 	if screen!="premium": premium_seen=[]
 	change("premium")
 	notice.position=Vector2(44,1166);notice.size=Vector2(632,22)
-	header(t("Sklep · 3 produkty","Shop · 3 products"))
+	header(t("Sklep Crystal","Crystal shop"))
 	shop_tabs("premium")
 	var scroll:=ScrollContainer.new();scroll.position=Vector2(36,214);scroll.size=Vector2(648,900);ui.add_child(scroll)
 	var content:=Control.new();content.custom_minimum_size=Vector2(630,1530);content.mouse_filter=Control.MOUSE_FILTER_IGNORE;scroll.add_child(content)
@@ -866,6 +928,7 @@ func back() -> void:
 		modal(t("Zakończyć grę?","Exit game?"),t("Postęp jest zapisany.","Your progress is saved."),[[t("Zakończ","Exit"),func(): get_tree().quit()],[t("Zostań","Stay"),func(): clear_nodes(overlay)]])
 	elif screen == "lab": shop()
 	elif screen in ["premium","parent_gate"]: shop()
+	elif screen == "shop": leave_shop()
 	elif screen == "boosters" and boost_return_game: game_screen()
 	else: menu()
 
@@ -957,8 +1020,8 @@ func launch_menu() -> void:
 	if AppConfig.age_choice_required():
 		age_screen()
 		return
-	menu()
 	var reward := Store.login_reward()
+	menu()
 	if reward > 0: toast(t("Codzienny bonus: +15 Neon Coins","Daily bonus: +15 Neon Coins"))
 
 func age_screen() -> void:
@@ -971,10 +1034,11 @@ func age_screen() -> void:
 	var labels := [t("Poniżej 13 lat","Under 13"),"13–15","16–17",t("18 lat lub więcej","18 or older"),t("Nie chcę podawać","Prefer not to say")]
 	for i in bands.size():
 		var band: String = bands[i]
-		button(ui,labels[i],Rect2(70,390+i*125,580,85),func():
+		var choice := button(ui,labels[i],Rect2(70,390+i*125,580,85),func():
 			Store.set_age_band(band)
 			Ads.start_if_allowed()
 			launch_menu())
+		choice.add_theme_stylebox_override("normal",style(Color("17243f"),Color("536080"),24))
 
 func ad_status() -> void:
 	change("ad_status")
@@ -1210,23 +1274,34 @@ func commit_campaign_result() -> bool:
 func campaign_result() -> void:
 	change("campaign_result")
 	var id := int(model.campaign.level)
-	label(ui,t("POZIOM %d UKOŃCZONY!","LEVEL %d COMPLETE!") % id,34,Vector2(44,150),Vector2(632,70),CYAN,true)
-	label(ui,"✓",100,Vector2(44,260),Vector2(632,130),CYAN,true)
-	label(ui,Campaign.goals_text(model,Store.data.settings.language),20,Vector2(44,421),Vector2(632,100),WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(ui,t("Wynik %d · ruchy %d","Score %d · moves %d") % [model.score,model.moves],23,Vector2(44,535),Vector2(632,50),PURPLE,true)
+	var art := artwork(ui,Rect2(0,42,720,1080))
+	art.modulate = Color(.67,.68,.87,.82)
+	display_title(t("Poziom %d ukończony","Level %d complete") % id,36,Rect2(40,50,640,86))
+	panel(ui,Rect2(44,466,632,187))
+	label(ui,Campaign.goals_text(model,Store.data.settings.language),21,Vector2(70,481),Vector2(580,45),WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(ui,t("Wynik %d · ruchy %d","Score %d · moves %d") % [model.score,model.moves],22,Vector2(44,532),Vector2(632,44),MUTED,true)
+	var completed: Array = Store.data.campaign.completed
+	var earns_coins := not completed.any(func(level): return int(level)==id)
+	var reward_text := t("+20 monet po zatwierdzeniu","+20 coins when accepted") if earns_coins else t("Poziom zapisany w kampanii","Level saved in campaign")
+	label(ui,"◈  "+reward_text,20,Vector2(52,589),Vector2(616,40),Crystal.GOLD,true)
 	if id<Campaign.levels().size():
 		label(ui,t("Następny: ","Next: ")+Campaign.definition(id+1).title[Store.data.settings.language],23,Vector2(44,668),Vector2(632,70),WHITE,true)
 		button(ui,t("Graj — poziom %d  →","Play — level %d  →") % (id+1),Rect2(44,785,632,90),func(): campaign_next(id+1),true)
 	else:
-		label(ui,t("ROZDZIAŁ UKOŃCZONY · ION ODBLOKOWANY","CHAPTER COMPLETE · ION UNLOCKED"),22,Vector2(44,610),Vector2(632,64),CYAN,true)
-		theme_preview("ion",Rect2(82,700,556,118))
-		button(ui,t("Użyj motywu ION","Use ION theme"),Rect2(44,858,632,78),func():
+		label(ui,t("NAGRODA ROZDZIAŁU · MOTYW ION","CHAPTER REWARD · ION THEME"),22,Vector2(44,664),Vector2(632,48),CYAN,true)
+		theme_preview("ion",Rect2(82,719,556,86))
+		button(ui,t("Użyj motywu ION","Use ION theme"),Rect2(44,820,632,65),func():
 			if commit_campaign_result(): Store.purchase("ion",-1); campaign_result(),true)
-		button(ui,t("Powtórz rozdział","Replay chapter"),Rect2(44,964,632,72),func():
+		button(ui,t("Powtórz rozdział","Replay chapter"),Rect2(44,907,632,60),func():
 			if commit_campaign_result(): start_campaign(1))
 	if model.can_undo(): button(ui,t("Cofnij przed zatwierdzeniem · Boostery","Undo before accepting · Boosters"),Rect2(44,1010,632,64),func(): open_tactical("undo")).add_theme_font_size_override("font_size",18)
-	button(ui,t("Zatwierdź i wróć do menu","Accept and return to menu"),Rect2(44,1100,632,72),func():
-		if commit_campaign_result(): menu())
+	button(ui,t("Zatwierdź i wróć do menu","Accept and return to menu"),Rect2(44,1100,632,65),func():
+		if commit_campaign_result(): menu()).add_theme_font_size_override("font_size",20)
+	var shop_label := t("Odbierz monety i otwórz sklep","Collect coins and open shop") if earns_coins else t("Otwórz sklep","Open shop")
+	button(ui,shop_label,Rect2(44,1180,632,60),func():
+		if commit_campaign_result():
+			shop_from_reward = true
+			shop()).add_theme_font_size_override("font_size",20)
 
 func campaign_failure() -> void:
 	cancel_drag()
@@ -1241,8 +1316,9 @@ func campaign_failure() -> void:
 func campaign_rescue_screen() -> void:
 	change("campaign_rescue")
 	var c: Dictionary = model.campaign
-	label(ui,t("Poziom %d","Level %d") % int(c.level),32,Vector2(36,35),Vector2(648,62),WHITE,true)
-	label(ui,Campaign.failure_text(model,Store.data.settings.language),23,Vector2(36,105),Vector2(648,90),CYAN,true).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	display_title(t("Jeszcze jedna próba","One more try"),36,Rect2(36,24,648,65))
+	label(ui,t("POZIOM %d","LEVEL %d") % int(c.level),16,Vector2(36,86),Vector2(648,32),Crystal.GOLD,true)
+	label(ui,Campaign.failure_text(model,Store.data.settings.language),23,Vector2(36,115),Vector2(648,90),CYAN,true).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var preview := View.new()
 	preview.model = model
 	preview.active = true

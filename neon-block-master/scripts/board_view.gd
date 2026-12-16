@@ -1,6 +1,7 @@
 extends Control
 ## Draw-only canvas: input is managed by the screen controller in logical units.
 const Board = preload("res://scripts/board.gd")
+const Crystal = preload("res://scripts/crystal_style.gd")
 const ORIGIN := Vector2(36,190)
 const CELL := 81.0
 const DRAG_LIFT := 44.0
@@ -37,27 +38,38 @@ func palette() -> Array:
 	return PALETTES.get(Store.data.theme, PALETTES.neon)
 
 func block(rect: Rect2, color: Color, filled := true) -> void:
-	var key := color.to_html()+str(filled)
-	if not styles.has(key):
-		var cached: Array = []
-		if filled:
-			var glow := StyleBoxFlat.new()
-			glow.bg_color = Color(color,0.07)
-			glow.set_corner_radius_all(13)
-			cached.append(glow)
-		var face := StyleBoxFlat.new()
-		face.bg_color = color.darkened(.12) if filled else Color("101e32")
-		face.border_color = color.lightened(.4) if filled else Color("233650")
-		face.set_border_width_all(1)
-		face.set_corner_radius_all(9)
-		cached.append(face)
-		styles[key] = cached
-	var items: Array = styles[key]
-	if filled: draw_style_box(items[0],rect.grow(4))
-	draw_style_box(items[-1],rect)
-	if filled:
-		draw_line(rect.position+Vector2(9,5),rect.position+Vector2(rect.size.x-9,5),Color(1,1,1,.48),2,true)
-		draw_line(rect.position+Vector2(8,rect.size.y-5),rect.end-Vector2(8,5),Color(0,0,0,.18),2,true)
+	if not filled:
+		if not styles.has("empty"):
+			var socket := StyleBoxFlat.new()
+			socket.bg_color = Color("10192c")
+			socket.border_color = Color("2c3b5a")
+			socket.set_border_width_all(1)
+			socket.set_corner_radius_all(8)
+			styles.empty = socket
+		draw_style_box(styles.empty,rect)
+		return
+
+	var outer := PackedVector2Array([
+		Vector2(.12,0),Vector2(.88,0),Vector2(1,.12),Vector2(1,.88),
+		Vector2(.88,1),Vector2(.12,1),Vector2(0,.88),Vector2(0,.12)
+	])
+	for index in outer.size(): outer[index] = rect.position + outer[index]*rect.size
+	var center := rect.get_center()
+	var inner := PackedVector2Array()
+	inner.resize(outer.size())
+	for index in outer.size(): inner[index] = center.lerp(outer[index],.68)
+	draw_colored_polygon(outer,color.darkened(.41))
+	for index in outer.size():
+		var next := (index+1)%outer.size()
+		var tint: float = [.62,.34,-.03,.22,.46,.12,-.19,.32][index]
+		var bevel := color.lightened(tint) if tint>=0 else color.darkened(-tint)
+		draw_colored_polygon(PackedVector2Array([outer[index],outer[next],inner[next],inner[index]]),bevel)
+	draw_colored_polygon(inner,color.darkened(.34))
+	draw_colored_polygon(PackedVector2Array([inner[0],inner[1],inner[2],inner[6]]),color.darkened(.13))
+	draw_colored_polygon(PackedVector2Array([inner[2],inner[3],inner[4],inner[6]]),color.darkened(.27))
+	outer.append(outer[0])
+	draw_polyline(outer,color.lightened(.61),1.25,true)
+	draw_line(outer[0],outer[1],color.lightened(.83),1.7,true)
 
 func tray_rect(index: int) -> Rect2:
 	return Rect2(30+index*224,TRAY_Y,212,TRAY_HEIGHT)
@@ -129,14 +141,11 @@ func burst(cleared: Array, rows: Array = [], columns: Array = []) -> void:
 
 func _draw() -> void:
 	if not active or model == null: return
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("081526")
-	panel.border_color = Color("31506c")
-	panel.set_border_width_all(2)
-	panel.set_corner_radius_all(20)
-	panel.shadow_color = Color(0,0,0,.3)
-	panel.shadow_size = 18
-	draw_style_box(panel,Rect2(ORIGIN-Vector2(10,10),Vector2.ONE*(CELL*8+20)))
+	if not styles.has("frame"):
+		styles.frame = Crystal.surface(Crystal.CARD)
+		styles.tray = Crystal.surface(Crystal.CARD)
+		styles.selected = Crystal.surface(Crystal.ACTION)
+	draw_style_box(styles.frame,Rect2(ORIGIN-Vector2(12,12),Vector2.ONE*(CELL*8+24)))
 	for y in 8:
 		for x in 8:
 			var value := int(model.cells[y*8+x])
@@ -166,13 +175,12 @@ func _draw() -> void:
 				var preview_rect := Rect2(ORIGIN+Vector2(cell)*CELL+Vector2(4,4),Vector2.ONE*(CELL-8))
 				draw_rect(preview_rect,Color(color,.16),true)
 				draw_rect(preview_rect,Color(color,.9),false,3,true)
+				if not valid:
+					var center := preview_rect.get_center()
+					draw_line(center-Vector2(8,8),center+Vector2(8,8),color,2,true)
+					draw_line(center-Vector2(8,-8),center+Vector2(8,-8),color,2,true)
 	for i in (3 if show_tray else 0):
-		var slot := StyleBoxFlat.new()
-		slot.bg_color = Color("102039")
-		slot.border_color = Color("63e8e0") if i in rotate_slots else Color("233d59")
-		slot.set_border_width_all(3 if i in rotate_slots else 1)
-		slot.set_corner_radius_all(24)
-		draw_style_box(slot,tray_rect(i))
+		draw_style_box(styles.selected if i in rotate_slots else styles.tray,tray_rect(i))
 		if i >= model.hand.size() or model.hand[i].is_empty() or drag == i: continue
 		var piece: Dictionary = model.hand[i]
 		var tray_cell := tray_cell_size(i)

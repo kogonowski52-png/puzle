@@ -40,8 +40,12 @@ class PageText(HTMLParser):
         self.hidden = set()
         self.links = []
         self.anchor = None
+        self.in_row = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == 'tr':
+            self.in_row = True
+            self.parts.append('\n')
         if tag == 'a' and not self.hidden:
             self.anchor = (dict(attrs).get('href', ''), [])
         if tag in {'script', 'style', 'svg'}:
@@ -55,8 +59,11 @@ class PageText(HTMLParser):
             self.anchor = None
         if tag in {'td', 'th'}:
             self.parts.append(' | ')
-        if tag in {'p', 'li', 'tr', 'h1', 'h2', 'h3', 'h4'}:
+        if tag == 'tr':
+            self.in_row = False
             self.parts.append('\n')
+        elif tag in {'p', 'li', 'h1', 'h2', 'h3', 'h4', 'br'}:
+            self.parts.append(' ' if self.in_row else '\n')
 
     def handle_data(self, data):
         if not self.hidden:

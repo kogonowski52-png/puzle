@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -20,7 +21,7 @@ SOURCES = (
     ('Families policy', 'https://support.google.com/googleplay/android-developer/answer/9893335?hl=en',
      r'5 seconds|certified ads SDK|unknown age|neutral age|interest-based'),
     ('16 KB page size', 'https://developer.android.com/guide/practices/page-sizes?hl=en',
-     r'November 1st?,? 2025|starting November|16 KB page sizes on 64-bit'),
+     r'November 1[ a-z,]*2025|starting November|16\s*KB|16\s*KiB'),
     ('UMP', 'https://developers.google.com/admob/android/privacy?hl=en',
      r'requestConsentInfoUpdate|canRequestAds|privacy options entry point'),
     ('AdMob SDK lifecycle', 'https://developers.google.com/admob/android/deprecation?hl=en',
@@ -37,19 +38,29 @@ class PageText(HTMLParser):
         super().__init__()
         self.parts = []
         self.hidden = set()
+        self.links = []
+        self.anchor = None
 
     def handle_starttag(self, tag, attrs):
+        if tag == 'a' and not self.hidden:
+            self.anchor = (dict(attrs).get('href', ''), [])
         if tag in {'script', 'style', 'svg'}:
             self.hidden.add(tag)
 
     def handle_endtag(self, tag):
         self.hidden.discard(tag)
+        if tag == 'a' and self.anchor:
+            href, parts = self.anchor
+            self.links.append((href, ' '.join(''.join(parts).split())))
+            self.anchor = None
         if tag in {'p', 'li', 'tr', 'h1', 'h2', 'h3', 'h4'}:
             self.parts.append('\n')
 
     def handle_data(self, data):
         if not self.hidden:
             self.parts.append(data)
+            if self.anchor:
+                self.anchor[1].append(data)
 
 
 def collect(source):
@@ -70,6 +81,18 @@ def collect(source):
             excerpt = row[start:start + 400]
             if excerpt not in excerpts:
                 excerpts.append(excerpt)
+    if label.startswith('Families'):
+        list_links = []
+        for href, link_text in parser.links:
+            if not re.search(r'\bhere\b|list|certified Ads SDK', link_text, re.IGNORECASE):
+                continue
+            link = urljoin(url, href)
+            if urlsplit(link).hostname in {'support.google.com', 'play.google.com', 'families.googleplay.dev'}:
+                entry = f'{link_text}: {link}'
+                if 'SDK' in link_text or link_text == 'here':
+                    if entry not in list_links:
+                        list_links.append(entry)
+        excerpts = list_links[:8] + excerpts
     return label, url, excerpts[:14] or ['Source opened. No matching excerpt found.']
 
 

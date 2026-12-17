@@ -1,0 +1,60 @@
+name: Crystal Edition 2.2.1 Play Products
+
+on:
+  push:
+    branches:
+      - crystal-edition
+    paths:
+      - .github/workflows/crystal-edition-2.2.1-play-products.yml
+      - neon-block-master/docs/CRYSTAL-2.2.1-PLAY.md
+      - neon-block-master/store/products/crystal/**
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: neon-block-master
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify the five PNG icons and package the Play Console instructions
+        run: |
+          python3 - "$RUNNER_TEMP/crystal-play-products" <<'PY'
+          import json
+          from pathlib import Path
+          from shutil import copy2
+          from struct import unpack
+          import sys
+
+          out = Path(sys.argv[1])
+          icons = out / 'icons'
+          icons.mkdir(parents=True)
+          products = json.loads(Path('assets/billing_config.json').read_text())['products']
+          new_ids = set(products.values()) - {'neon_plus', 'rescue_pack_10_20', 'tactical_pack_5_3'}
+          if len(new_ids) != 5:
+              raise SystemExit('Expected five Crystal Edition products')
+          for product_id in sorted(new_ids):
+              icon = Path('store/products/crystal') / f'{product_id}.png'
+              with icon.open('rb') as stream:
+                  prefix, width, height = unpack('>16sII', stream.read(24))
+              if prefix != b'\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR' or (width, height) != (512, 512):
+                  raise SystemExit(f'Expected a 512 × 512 PNG: {icon}')
+              print(f'{icon.name}: {width} × {height}')
+              copy2(icon, icons)
+          copy2('docs/CRYSTAL-2.2.1-PLAY.md', out)
+          PY
+      - name: Upload instructions and icons
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crystal-edition-2.2.1-play-products
+          path: ${{ runner.temp }}/crystal-play-products/
+          if-no-files-found: error
+          retention-days: 30

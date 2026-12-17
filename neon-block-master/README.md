@@ -1,6 +1,6 @@
 # Neon Block Master Crystal Edition 2.2.0
 
-**Kompilacja QA, kod 20.** [Audyt wizualny, ceny, inwentarz reklam i procedura testów](docs/CRYSTAL-AUDYT-QA.md) · [Przedpremierowe wydanie testowe](https://github.com/kogonowski52-png/puzle/releases/tag/crystal-2.2.0-qa.1).
+**Kompilacja QA, kod 20.** [Audyt wizualny, ceny, inwentarz reklam i procedura testów](docs/CRYSTAL-AUDYT-QA.md) · [Wydania GitHub](https://github.com/kogonowski52-png/puzle/releases).
 
 
 [Uruchomienie, konfiguracja reklam i zakupy w Play](docs/CRYSTAL-EDITION.md) · [Audyt 2.1.0](docs/CRYSTAL-AUDYT.md) · [Raport weryfikacji](docs/CRYSTAL-TESTY.md)

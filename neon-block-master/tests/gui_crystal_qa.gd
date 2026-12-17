@@ -108,6 +108,7 @@ func run() -> void:
 	billing._native_event('{"type":"pending"}')
 	check(billing.pending,"pending callback activates pending UI")
 	await labeled_capture("28-fixture-zakup-oczekuje")
+	billing._native_event('{"type":"ownership","pending":false}')
 	billing.active_product = main.Catalog.STARTER
 	billing._native_event('{"type":"cancelled"}')
 	await labeled_capture("29-fixture-zakup-anulowany")
@@ -156,6 +157,23 @@ func run() -> void:
 	ads.adapter = null
 	RewardedAd._plugin = old_reward
 	RewardedAdLoader._plugin = old_loader
+	main.new_game("classic")
+	main.model.rng.seed = 2483
+	main.model.deal()
+	for _move in 12:
+		var placed := false
+		for slot in 3:
+			if main.model.hand[slot].is_empty(): continue
+			for position in 64:
+				var at := Vector2i(position%8,position/8)
+				if main.model.can_place(main.model.hand[slot].shape,at):
+					main.apply_move(slot,at)
+					placed = true
+					break
+			if placed: break
+		if not placed or main.screen!="game": break
+	check(main.model.moves>=7,"populated board uses legal moves")
+	if main.screen=="game": await capture("35-plansza-w-srodku-partii")
 	main.queue_free()
 	root.get_node("Sound").shutdown()
 	await create_timer(.15).timeout

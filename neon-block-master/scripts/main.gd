@@ -319,14 +319,20 @@ func campaign_map(page := -1) -> void:
 		var platform := ornament(ui,"island",Rect2(center-Vector2(94,57),Vector2(188,119)))
 		if locked: platform.modulate = Color(.50,.57,.75,.88)
 		var marker := str(id)+"  ✓" if done and stars==0 else str(id)
-		var level_button := button(ui,marker,Rect2(center-Vector2(40,26),Vector2(80,48)),func():
+		var level_button := button(ui,marker,Rect2(center-Vector2(55,39),Vector2(110,78)),func():
 			if id==next: play_campaign()
 			else: request_campaign_replay(id),id==next,locked)
 		level_button.tooltip_text = entry.title[Store.data.settings.language]
-		if id!=next:
-			level_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			level_button.add_theme_stylebox_override("disabled",StyleBoxEmpty.new())
-			level_button.add_theme_color_override("font_disabled_color",Color("d4e4ff"))
+		var node_style := StyleBoxEmpty.new()
+		level_button.add_theme_stylebox_override("normal",node_style)
+		level_button.add_theme_stylebox_override("hover",node_style)
+		level_button.add_theme_stylebox_override("pressed",node_style)
+		level_button.add_theme_stylebox_override("disabled",node_style)
+		level_button.add_theme_color_override("font_outline_color",Color("071327"))
+		level_button.add_theme_constant_override("outline_size",6)
+		level_button.add_theme_color_override("font_disabled_color",Color("d4e4ff"))
+		if id==next:
+			label(ui,t("GRAJ","PLAY"),13,center+Vector2(-55,35),Vector2(110,25),Crystal.GOLD,true)
 		if stars>0:
 			label(ui,"★".repeat(stars)+"☆".repeat(3-stars),16,center+Vector2(-53,30),Vector2(106,24),Crystal.GOLD)
 	track.points = route.get_baked_points()
@@ -416,6 +422,7 @@ func game_screen() -> void:
 	else:
 		label(ui,model.mode.replace("time","time attack").to_upper(),16,Vector2(38,28),Vector2(470,28),CYAN,true,HORIZONTAL_ALIGNMENT_LEFT)
 		button(ui,"Ⅱ",Rect2(614,22,68,56),pause_game).tooltip_text = t("Pauza","Pause")
+		if model.mode=="time": ornament(ui,"watch",Rect2(563,92,77,76))
 		label(ui,t("WYNIK","SCORE"),13,Vector2(58,85),Vector2(300,25),MUTED,false,HORIZONTAL_ALIGNMENT_LEFT)
 		score_label = label(ui,str(model.score),40,Vector2(58,105),Vector2(340,55),WHITE,true,HORIZONTAL_ALIGNMENT_LEFT)
 		label(ui,t("REKORD","BEST"),13,Vector2(408,86),Vector2(164,25),MUTED)
@@ -934,12 +941,15 @@ func premium_shop() -> void:
 	else: label(cards,t("Oferta Google Play jeszcze niedostępna","Google Play offer is not available yet"),19,Vector2(20,1300),Vector2(590,80),MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label(cards,t("Pakiet zużywalny · można kupić ponownie","Consumable pack · repeat purchases available"),17,Vector2(20,1410),Vector2(590,50),MUTED)
 	var line_y := 1520
-	for id in Catalog.PRODUCTS:
-		var offer: Dictionary = Catalog.PRODUCTS[id]
-		if not offer.has("name") or (spotlight and id==Catalog.STARTER): continue
-		catalog_card(cards,id,line_y)
-		line_y += 222
-	content.custom_minimum_size.y = line_y+int(cards.position.y)+12
+	if not spotlight:
+		catalog_card(cards,Catalog.STARTER,line_y)
+		line_y += 224
+	var crystal_ids := ["crystals_500","crystals_1200","crystals_3500"]
+	for index in crystal_ids.size():
+		crystal_pack_tile(cards,crystal_ids[index],Rect2(index*213,line_y,203,278))
+	line_y += 302
+	catalog_card(cards,Catalog.SEASONAL,line_y)
+	content.custom_minimum_size.y = line_y+224+int(cards.position.y)
 	premium_status=label(ui,billing_status(),16,Vector2(44,1116),Vector2(632,48),MUTED);premium_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	button(ui,t("Odśwież oferty","Refresh offers"),Rect2(44,1194,290,54),Billing.refresh_catalog,false,Billing.native==null).add_theme_font_size_override("font_size",17)
 	button(ui,t("Przywróć zakupy","Restore purchases"),Rect2(354,1194,322,54),Billing.restore,false,Billing.native==null).add_theme_font_size_override("font_size",17)
@@ -949,6 +959,18 @@ func premium_shop() -> void:
 			Store.purchase_metric(id,"views")
 			Analytics.record("product_view",{"product":id})
 	Store.save()
+
+func crystal_pack_tile(parent: Control, id: String, rect: Rect2) -> void:
+	var offer: Dictionary = Catalog.PRODUCTS[id]
+	var language := 0 if Store.data.settings.language=="pl" else 1
+	var tile := panel(parent,rect)
+	ornament(tile,id,Rect2(10,8,183,149))
+	label(tile,offer.name[language],18,Vector2(8,157),Vector2(187,37),Crystal.GOLD,true)
+	var available := Billing.available(id)
+	var caption := purchase_caption(id) if available else t("Niedostępny","Unavailable")
+	var checkout := button(tile,caption,Rect2(10,205,183,55),func(): parent_purchase(id),true,not available)
+	checkout.add_theme_font_size_override("font_size",16)
+	checkout.tooltip_text = offer.detail[language]
 
 func catalog_card(parent: Control, id: String, y: int) -> void:
 	var offer: Dictionary = Catalog.PRODUCTS[id]

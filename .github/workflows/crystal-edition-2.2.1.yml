@@ -200,26 +200,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Package the Play Console instructions and product icons
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/crystal-play-products"
-          mkdir -p "$out/icons"
-          cp docs/CRYSTAL-2.2.1-PLAY.md "$out/"
-          for id in starter_pack crystals_500 crystals_1200 crystals_3500 seasonal_premium_pack; do
-            source="store/products/crystal/$id.png"
-            [[ "$(identify -format '%m %wx%h' "$source")" == 'PNG 512x512' ]]
-            cp "$source" "$out/icons/"
-          done
-
-      - name: Upload the instructions and icons
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: crystal-edition-2.2.1-play-products
-          path: ${{ runner.temp }}/crystal-play-products/
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Upload regression and packaging checks
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -228,6 +208,9 @@ jobs:
           path: ${{ runner.temp }}/crystal-validation/
           if-no-files-found: ignore
           retention-days: 30
+
+  products:
+    uses: ./.github/workflows/crystal-edition-2.2.1-play-products.yml
 
   policy:
     name: Collect current official Play and AdMob requirements

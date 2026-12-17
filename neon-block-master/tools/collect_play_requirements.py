@@ -16,8 +16,8 @@ SOURCES = (
      r'API level 3[567]|2026|2027'),
     ('Billing versions', 'https://developer.android.com/google/play/billing/deprecation-faq?hl=en',
      r'August 31, 2027|November 1, 2027|Billing Library version 8'),
-    ('Families SDK list', 'https://support.google.com/googleplay/android-developer/answer/12955712?hl=en',
-     r'(?:Google Mobile Ads|24\.[0-9]+\.[0-9]+|certification is not)'),
+    ('Families SDK list', 'https://support.google.com/googleplay/android-developer/answer/9283445?hl=en',
+     r'(?:Google Mobile Ads|Google AdMob|play-services-ads|24\.[0-9]+\.[0-9]+|certification is not)'),
     ('Families policy', 'https://support.google.com/googleplay/android-developer/answer/9893335?hl=en',
      r'5 seconds|certified ads SDK|unknown age|neutral age|interest-based'),
     ('16 KB page size', 'https://developer.android.com/guide/practices/page-sizes?hl=en',
@@ -53,12 +53,14 @@ class PageText(HTMLParser):
             href, parts = self.anchor
             self.links.append((href, ' '.join(''.join(parts).split())))
             self.anchor = None
+        if tag in {'td', 'th'}:
+            self.parts.append(' | ')
         if tag in {'p', 'li', 'tr', 'h1', 'h2', 'h3', 'h4'}:
             self.parts.append('\n')
 
     def handle_data(self, data):
         if not self.hidden:
-            self.parts.append(data)
+            self.parts.append(re.sub(r'\s+', ' ', data))
             if self.anchor:
                 self.anchor[1].append(data)
 
@@ -92,7 +94,7 @@ def collect(source):
                 if 'SDK' in link_text or link_text == 'here':
                     if entry not in list_links:
                         list_links.append(entry)
-        excerpts = list_links[:8] + excerpts
+        excerpts += list_links[:6]
     return label, url, excerpts[:14] or ['Source opened. No matching excerpt found.']
 
 

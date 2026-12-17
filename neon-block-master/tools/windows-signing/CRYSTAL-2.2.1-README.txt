@@ -1,0 +1,19 @@
+Neon Block Master — Crystal Edition 2.2.1 (21)
+Podpisanie produkcyjnego AAB na Windows
+
+1. Rozpakuj cały ZIP do jednego katalogu. Zainstaluj JDK 21, jeśli
+   polecenie jarsigner nie jest dostępne. Skrypt wykrywa JDK z PATH lub JAVA_HOME.
+2. Użyj dotychczasowego neon-upload.p12 z aliasem upload. Umieść kopię
+   w %USERPROFILE%\NeonBlockMaster-Signing albo uruchom w PowerShell
+   .\podpisz.ps1 -KeyDirectory 'D:\TwojKatalogZKluczem'.
+3. Uruchom podpisz.cmd i wpisz hasło w lokalnym oknie PowerShell.
+   Skrypt sprawdzi SHA-256 AAB i odcisk dotychczasowego certyfikatu upload,
+   podpisze kopię i sprawdzi podpis. Bez dotychczasowego klucza skrypt przerwie.
+4. Podpisany plik pojawi się jako wynik\neon-block-master-2.2.1-play-signed.aab.
+   Obok będzie raport-podpisu.json. Prywatny klucz i hasło zachowaj lokalnie.
+5. Przed przesłaniem do wewnętrznych testów Google Play sprawdź w App Bundle
+   Explorer, czy kod 21 jest jeszcze dostępny. W Play sprawdź później aktualizację
+   zapisu, zakupy i zgody, używając konta i urządzenia testowego.
+
+Metadane dostarczone z paczką wymagają oryginalnego certyfikatu upload.
+Proces podpisania działa lokalnie i nie przesyła pliku do Google Play.

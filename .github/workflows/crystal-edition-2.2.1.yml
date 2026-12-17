@@ -1,0 +1,251 @@
+name: Crystal Edition 2.2.1 Production Build
+
+on:
+  push:
+    branches:
+      - crystal-edition
+    paths:
+      - .github/workflows/crystal-edition-2.2.1.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_COMMIT: ${{ github.sha }}
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  android:
+    name: Build and verify Android packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: neon-block-master
+
+    steps:
+      - name: Checkout the triggering commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install and verify Android and Godot tools
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_COMMIT" ]]
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install             "platforms;android-36" "build-tools;36.1.0"
+          "$ANDROID_HOME/build-tools/36.1.0/aapt2" version
+
+          tools="$RUNNER_TEMP/crystal-tools"
+          godot_release=https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable
+          godot_zip=Godot_v4.6.3-stable_linux.x86_64.zip
+          templates_zip=Godot_v4.6.3-stable_export_templates.tpz
+          templates="$tools/data/godot/export_templates/4.6.3.stable"
+          mkdir -p "$tools/bin" "$templates" "$tools/config/godot"
+          curl --fail --location --silent --show-error --retry 3 "$godot_release/$godot_zip" -o "$tools/$godot_zip"
+          curl --fail --location --silent --show-error --retry 3 "$godot_release/$templates_zip" -o "$tools/$templates_zip"
+          printf '%s  %s\n'             a035258da32b77f966a5376f9fa29c30a6adde826a85ba918e1605bd1fc9823eba7d85f1dd5e748956bd2ba72827c0025ffa11bb82aec91128c407a2e723c99c "$tools/$godot_zip"             da606b61c10157844f8300172df374472665f95015495cb1a7cd132c40ede404faa96cc1016a4b9662db9909ddea69632c4948b2cd11163438dad4808881fb68 "$tools/$templates_zip" | sha512sum -c
+          unzip -q "$tools/$godot_zip" -d "$tools/bin"
+          ln -s Godot_v4.6.3-stable_linux.x86_64 "$tools/bin/godot"
+          unzip -jq "$tools/$templates_zip" templates/android_source.zip templates/android_debug.apk templates/android_release.apk -d "$templates"
+          mkdir -p android/build
+          unzip -q "$templates/android_source.zip" -d android/build
+          touch android/build/.gdignore
+          printf '\ndistributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6\n'             >> android/build/gradle/wrapper/gradle-wrapper.properties
+
+          keytool -genkeypair -storetype PKCS12 -keystore "$tools/preview.keystore"             -storepass android -keypass android -alias androiddebugkey             -dname 'CN=Android Preview,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+          cat > "$tools/config/godot/editor_settings-4.6.tres" <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$tools/preview.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          SETTINGS
+
+          curl --fail --location --silent --show-error --retry 3             https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o "$tools/bundletool.jar"
+          printf '%s  %s\n' 378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584 "$tools/bundletool.jar" | sha256sum -c
+          printf '%s\n' "$tools/bin" >> "$GITHUB_PATH"
+          printf '%s\n' "CRYSTAL_TOOLS=$tools" "XDG_DATA_HOME=$tools/data" "XDG_CONFIG_HOME=$tools/config" >> "$GITHUB_ENV"
+
+      - name: Import the game
+        run: |
+          set -euo pipefail
+          godot --headless --version | grep -E '^4\.6\.3\.stable\.official'
+          godot --headless --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          if grep -qE 'SCRIPT ERROR|^ERROR:' "$RUNNER_TEMP/godot-import.log"; then
+            exit 1
+          fi
+
+      - name: Run the full regression suite
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/crystal-validation"
+          bash tools/test.sh 2>&1 | tee "$RUNNER_TEMP/crystal-validation/regression.log"
+
+      - name: Build and sign the test APK
+        run: |
+          set -euo pipefail
+          android_tools="$ANDROID_HOME/build-tools/36.1.0"
+          out="$RUNNER_TEMP/crystal-apk"
+          apk="$out/neon-block-master-crystal-2.2.1-test.apk"
+          mkdir -p "$out"
+
+          python3 tools/build_v2.py --target test
+          "$android_tools/zipalign" -f -P 16 4 builds/neon-block-master-2.0-test-unsigned.apk builds/crystal-aligned.apk
+          "$android_tools/apksigner" sign --v4-signing-enabled false             --ks "$CRYSTAL_TOOLS/preview.keystore" --ks-key-alias androiddebugkey             --ks-pass pass:android --key-pass pass:android --out "$apk" builds/crystal-aligned.apk
+          "$android_tools/apksigner" verify --verbose "$apk"
+          "$android_tools/zipalign" -c -P 16 4 "$apk"
+          "$android_tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "package: name='com.neonblockmaster.puzzle.preview' versionCode='21' versionName='2.2.1'" "$RUNNER_TEMP/apk-badging.txt"
+          (cd "$out" && sha256sum ./*.apk > SHA256SUMS.txt)
+
+      - name: Upload the APK for installation
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crystal-edition-2.2.1-apk
+          path: ${{ runner.temp }}/crystal-apk/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build and verify the unsigned production AAB
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/crystal-aab"
+          aab="$out/neon-block-master-crystal-2.2.1-production-unsigned.aab"
+          manifest="$out/production-artifact-validation.json"
+          config=config/publishing.family.example.json
+          mkdir -p "$out"
+          python3 tools/prepare_release.py --config "$config" --export-candidate
+          mv builds/neon-block-master-production-candidate-unsigned.aab "$aab"
+          BUNDLETOOL="$CRYSTAL_TOOLS/bundletool.jar" python3 tools/verify_production.py \
+            --bundle "$aab" --config "$config" --candidate --report "$manifest"
+          jq -e '.package == "com.neonblockmaster.puzzle"
+            and .version_code == "21" and .version_name == "2.2.1"
+            and .mode == "production" and .signed == false and .debuggable == false
+            and .billing_configured and .artifact_checks_passed and .campaign_levels == 50
+            and .admob == {
+              "app_id": "ca-app-pub-5988667220268461~2690935374",
+              "rewarded_id": "ca-app-pub-5988667220268461/2523414410",
+              "interstitial_id": "ca-app-pub-5988667220268461/3644924391"
+            }' "$manifest"
+          python3 - "$aab" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as archive:
+              for name in ('crystal_features.json', 'billing_config.json'):
+                  asset = Path('assets') / name
+                  entry, = [name for name in archive.namelist() if name.endswith('/' + asset.as_posix())]
+                  if json.loads(archive.read(entry)) != json.loads(asset.read_bytes()):
+                      raise SystemExit(f'Incorrect embedded configuration: {asset}')
+          PY
+          fingerprint=$(jq -er '.aab.expected_upload_certificate_sha256 // empty' docs/UPDATE-2.0-VALIDATION.json)
+          [[ "$fingerprint" =~ ^[0-9a-f]{64}$ ]]
+          jq --arg fingerprint "$fingerprint" '.expected_upload_certificate_sha256 = $fingerprint' \
+            "$manifest" > "$manifest.tmp"
+          mv "$manifest.tmp" "$manifest"
+          (cd "$out" && sha256sum ./*.aab ./*.json > SHA256SUMS.txt)
+          git diff --exit-code -- project.godot export_presets.cfg assets/app_config.json assets/billing_config.json assets/crystal_features.json
+
+      - name: Upload the unsigned production AAB
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crystal-edition-2.2.1-aab
+          path: ${{ runner.temp }}/crystal-aab/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare and check the Windows signing ZIP
+        run: |
+          set -euo pipefail
+          signing="$RUNNER_TEMP/crystal-windows"
+          out="$RUNNER_TEMP/crystal-windows-artifact"
+          mkdir -p "$signing" "$out"
+          cp "$RUNNER_TEMP/crystal-aab/"* "$signing/"
+          cp tools/windows-signing/podpisz.{ps1,cmd} "$signing/"
+          cp tools/windows-signing/CRYSTAL-2.2.1-README.txt "$signing/README.txt"
+          (cd "$signing" && sha256sum -c SHA256SUMS.txt)
+          missing_key="$RUNNER_TEMP/crystal-no-upload-key"
+          if pwsh -NoLogo -NoProfile -File "$signing/podpisz.ps1" -KeyDirectory "$missing_key" > "$RUNNER_TEMP/crystal-validation/signing-guard.log" 2>&1; then
+            echo 'Signing script unexpectedly succeeded without the existing key' >&2
+            exit 1
+          fi
+          grep -F 'wymaga Twojego poprzedniego klucza upload' "$RUNNER_TEMP/crystal-validation/signing-guard.log"
+          test ! -e "$missing_key/neon-upload.p12"
+          (cd "$signing" && zip -q -0 "$out/crystal-edition-2.2.1-windows-signing.zip" ./*)
+          unzip -t "$out/crystal-edition-2.2.1-windows-signing.zip"
+
+      - name: Upload the Windows signing ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crystal-edition-2.2.1-windows-signing
+          path: ${{ runner.temp }}/crystal-windows-artifact/*.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Package the Play Console instructions and product icons
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/crystal-play-products"
+          mkdir -p "$out/icons"
+          cp docs/CRYSTAL-2.2.1-PLAY.md "$out/"
+          for id in starter_pack crystals_500 crystals_1200 crystals_3500 seasonal_premium_pack; do
+            source="store/products/crystal/$id.png"
+            [[ "$(identify -format '%m %wx%h' "$source")" == 'PNG 512x512' ]]
+            cp "$source" "$out/icons/"
+          done
+
+      - name: Upload the instructions and icons
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crystal-edition-2.2.1-play-products
+          path: ${{ runner.temp }}/crystal-play-products/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload regression and packaging checks
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crystal-edition-2.2.1-regression
+          path: ${{ runner.temp }}/crystal-validation/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  policy:
+    name: Collect current official Play and AdMob requirements
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the requirements collector
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Collect primary-source excerpts
+        run: |
+          python3 neon-block-master/tools/collect_play_requirements.py "$RUNNER_TEMP/play-requirements.md"
+          cat "$RUNNER_TEMP/play-requirements.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the dated source excerpts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crystal-edition-2.2.1-policy-sources
+          path: ${{ runner.temp }}/play-requirements.md
+          if-no-files-found: error
+          retention-days: 30

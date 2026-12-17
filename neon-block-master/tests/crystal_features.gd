@@ -67,16 +67,21 @@ func run() -> void:
 
 	var boundary := {"boundary":"campaign_win_next"}
 	store.data.tutorial_done = true
-	store.data.monetization.completed = 3
-	store.data.monetization.active_seconds = 89.99
-	check(not ads.automatic_eligible(boundary),"automatic policy requires ninety seconds of active play")
-	store.data.monetization.active_seconds = 90.0
-	check(ads.automatic_eligible(boundary),"three completed runs and ninety seconds admit a natural break")
-	ads.session_automatic = 2
-	check(not ads.automatic_eligible(boundary),"automatic session cap is two")
+	store.data.monetization.completed = 1
+	store.data.monetization.active_seconds = 0.0
+	check(not ads.automatic_eligible(boundary),"one completed run is below the automatic ad threshold")
+	store.data.monetization.completed = 2
+	check(ads.automatic_eligible(boundary),"two completed runs admit a natural break without a time threshold")
+	check(not ads.automatic_eligible({"boundary":"active_play"}),"automatic ads cannot appear during play")
+	ads.session_automatic = 3
+	check(ads.automatic_eligible(boundary),"the fourth automatic ad of a session is eligible")
+	ads.session_automatic = 4
+	check(not ads.automatic_eligible(boundary),"automatic session cap is four")
 	ads.session_automatic = 0
-	store.data.monetization.daily_automatic = 4
-	check(not ads.automatic_eligible(boundary),"automatic daily cap is four")
+	store.data.monetization.daily_automatic = 7
+	check(ads.automatic_eligible(boundary),"the eighth automatic ad of a day is eligible")
+	store.data.monetization.daily_automatic = 8
+	check(not ads.automatic_eligible(boundary),"automatic daily cap is eight")
 	store.data.monetization.daily_automatic = 0
 	config.features.automatic_ads = false
 	check(not ads.automatic_eligible(boundary),"automatic feature can be turned off")

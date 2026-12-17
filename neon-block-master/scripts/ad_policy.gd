@@ -1,7 +1,7 @@
 extends RefCounted
 ## One frequency policy, shared across game modes and fullscreen placements.
 const LEGACY_LIMITS := {"completed_runs":2,"active_seconds":0.0,"per_session":4,"per_day":8}
-const LIMITS := {"completed_runs":3,"active_seconds":90.0,"per_session":2,"per_day":4}
+const LIMITS := LEGACY_LIMITS
 const REWARDED_COOLDOWN := 60.0
 
 static func configured(options: Variant) -> Dictionary:

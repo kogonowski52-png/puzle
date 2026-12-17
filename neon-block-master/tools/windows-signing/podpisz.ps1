@@ -147,7 +147,7 @@ try {
         throw 'Klucz debugowy nie moze sluzyc do publikacji Google Play.'
     }
     if ($expectedCertificate -and $fingerprint -ne ([string]$expectedCertificate.Value).ToLowerInvariant()) {
-        throw 'Ten klucz rozni sie od klucza uzytego dla wersji 1.4.1. Uzyj poprzedniego klucza upload.'
+        throw 'Ten klucz rozni sie od oczekiwanego klucza upload. Uzyj poprzedniego klucza upload.'
     }
     $temporaryBundle = Join-Path $OutputDirectory ('podpis-' + [Guid]::NewGuid().ToString('N') + '.aab')
     Invoke-JavaTool -Tool $java.Jarsigner -ToolArguments ($locale + @(

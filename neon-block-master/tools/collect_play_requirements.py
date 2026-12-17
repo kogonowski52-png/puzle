@@ -79,11 +79,10 @@ def main():
     with ThreadPoolExecutor(max_workers=8) as executor:
         for label, url, excerpts in executor.map(collect, SOURCES):
             lines.extend([f'## {label}', '', url, ''])
-            for excerpt in excerpts:
-                lines.append(f'> {excerpt}')
-                safe = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-                print(f'::notice title={label}::{safe}')
+            lines.extend(f'> {excerpt}' for excerpt in excerpts)
             lines.append('')
+            notice = '\n'.join(excerpts).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print(f'::notice title={label}::{notice}')
     Path(sys.argv[1]).write_text('\n'.join(lines), encoding='utf-8')
 
 

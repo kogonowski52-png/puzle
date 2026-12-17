@@ -122,7 +122,7 @@ func reward_cooldown_seconds() -> int:
 
 func reward(callback: Callable, placement := "other") -> bool:
 	if not reward_available(): return false
-	active_reward_kind=placement if placement in ["rescue","hammer_restart","daily_double","pack","chest","booster_rotate","booster_undo","booster_hammer","booster_shuffle"] else "other"
+	active_reward_kind=placement if placement in ["rescue","hammer_restart","daily_double","pack","chest","result_double","plasma","booster_rotate","booster_undo","booster_hammer","booster_shuffle"] else "other"
 	reward_show_recorded=false
 	previous_reward_time = last_reward
 	last_reward = Time.get_ticks_msec()/1000
@@ -215,6 +215,9 @@ func _automatic_was_presented() -> void:
 	if Store.automatic_presented(automatic_id,automatic_context):
 		automatic_show_seen=true
 		session_automatic+=1
+
+func privacy_required() -> bool:
+	return adapter != null and adapter.has_method("privacy_required") and adapter.privacy_required()
 
 func privacy() -> void:
 	if adapter != null: adapter.privacy()

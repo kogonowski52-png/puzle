@@ -10,6 +10,8 @@ var interstitial: InterstitialAd
 var initialized := false
 var consent_ready := false
 var consent_busy := false
+var privacy_busy := false
+var last_ump_refresh := false
 var generation := 0
 var reward_loading := false
 var interstitial_loading := false
@@ -106,7 +108,7 @@ func describe_error(error: Variant) -> String:
 func bind_native_plugins() -> bool:
 	if OS.get_name() != "Android": return true
 	var names := ["PoingGodotAdMob","PoingGodotAdMobRewardedAd","PoingGodotAdMobInterstitialAd"]
-	if AppConfig.production(): names.append("NeonConsent")
+	if AppConfig.requires_ump(): names.append("NeonConsent")
 	for name in names:
 		if not Engine.has_singleton(name):
 			last_error = "Brak modułu Android: "+name
@@ -118,7 +120,7 @@ func bind_native_plugins() -> bool:
 	RewardedAd._plugin = RewardedAdLoader._plugin
 	InterstitialAdLoader._plugin = Engine.get_singleton("PoingGodotAdMobInterstitialAd")
 	InterstitialAd._plugin = InterstitialAdLoader._plugin
-	if AppConfig.production():
+	if AppConfig.requires_ump():
 		ConsentInformation._plugin = Engine.get_singleton("NeonConsent")
 	return true
 
@@ -126,12 +128,12 @@ func now() -> float:
 	return Time.get_ticks_msec()/1000.0
 
 func initialize() -> void:
-	if consent_busy or initializing or webview_busy or not AppConfig.ads_allowed(): return
+	if privacy_busy or consent_busy or initializing or webview_busy or not AppConfig.ads_allowed(): return
 	if not bind_native_plugins(): return
 	if OS.get_name()=="Android" and not webview_ready:
 		prepare_webview()
 		return
-	if initialized:
+	if initialized and consent_ready:
 		load_rewarded()
 		load_interstitial()
 		return
@@ -141,7 +143,7 @@ func initialize() -> void:
 	consent_deadline = now()+30
 	retry_consent_at = 0
 	# Demo units are for testing SDK delivery on the owner's device, not revenue.
-	if not AppConfig.production():
+	if not AppConfig.requires_ump():
 		consent_busy = false
 		consent_deadline = 0
 		_enable_restricted_ads()
@@ -172,7 +174,12 @@ func _consent_updated() -> void:
 	var status := UserMessagingPlatform.consent_information.get_consent_status()
 	# Never show an adult consent form to a young child. Production fails closed
 	# if UMP indicates any unresolved consent requirement.
-	if status in [ConsentInformation.ConsentStatus.NOT_REQUIRED,ConsentInformation.ConsentStatus.OBTAINED]:
+	last_ump_refresh = true
+	var native = ConsentInformation._plugin
+	var allowed := true
+	if OS.get_name()=="Android":
+		allowed = native!=null and native.has_method("can_request_ads") and native.can_request_ads()
+	if allowed and status in [ConsentInformation.ConsentStatus.NOT_REQUIRED,ConsentInformation.ConsentStatus.OBTAINED]:
 		_enable_restricted_ads()
 	else:
 		last_error = "UMP: nierozwiązany wymóg zgody; reklamy pozostają wyłączone"
@@ -387,10 +394,40 @@ func show_interstitial(done := Callable()) -> bool:
 	ad.show()
 	return true
 
+func privacy_required() -> bool:
+	var native = ConsentInformation._plugin
+	return last_ump_refresh and not privacy_busy and native!=null and native.has_method("privacy_options_required") and native.privacy_options_required()
+
 func privacy() -> void:
-	# All audiences use the restrictive child-directed configuration. There is
-	# no switch here to opt into personalised advertising or adult consent.
-	pass
+	if not privacy_required(): return
+	var native = ConsentInformation._plugin
+	privacy_busy = true
+	consent_ready = false
+	invalidate_ads()
+	visibility.emit(true)
+	native.connect("privacy_options_finished",_privacy_finished,CONNECT_DEFERRED|CONNECT_ONE_SHOT)
+	native.show_privacy_options()
+
+func invalidate_ads() -> void:
+	reward_serial += 1
+	interstitial_serial += 1
+	reward_loading = false
+	interstitial_loading = false
+	reward_deadline = 0
+	interstitial_deadline = 0
+	if rewarded!=null:
+		rewarded.destroy()
+		rewarded = null
+	if interstitial!=null:
+		interstitial.destroy()
+		interstitial = null
+
+func _privacy_finished(error: String) -> void:
+	privacy_busy = false
+	last_ump_refresh = false
+	visibility.emit(false)
+	if not error.is_empty(): record("UMP: "+error,"privacy_options")
+	initialize()
 
 func _process(_delta: float) -> void:
 	var time := now()

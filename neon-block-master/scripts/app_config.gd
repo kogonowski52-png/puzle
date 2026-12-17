@@ -14,6 +14,8 @@ func feature(key: String) -> bool:
 	return features.get(key,true)==true
 
 func production() -> bool: return data.get("mode","test")=="production"
+func internal_test() -> bool: return data.get("mode")=="internal_test"
+func requires_ump() -> bool: return production() or internal_test()
 func ad_id(kind: String) -> String:
 	return str(data.get("admob",{}).get(kind+"_id",""))
 func audience_configured() -> bool:
@@ -26,6 +28,8 @@ func age_choice_required() -> bool: return false
 func ads_allowed() -> bool:
 	if not advertising_enabled(): return false
 	if OS.has_feature("production") and not production(): return false
+	if internal_test():
+		return ad_id("rewarded")=="ca-app-pub-3940256099942544/5224354917" and ad_id("interstitial")=="ca-app-pub-3940256099942544/1033173712" and not ad_id("app").is_empty()
 	if not production(): return true
 	for key in ["app","rewarded","interstitial"]:
 		var value := ad_id(key)

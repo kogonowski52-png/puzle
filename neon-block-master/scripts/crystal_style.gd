@@ -13,6 +13,21 @@ const CONTROL_HOVER := preload("res://assets/crystal/control_hover.png")
 const DISABLED := preload("res://assets/crystal/control_disabled.png")
 const CARD := preload("res://assets/crystal/card.png")
 
+const OBJECTS := {
+	"map":preload("res://assets/crystal/objects/map.webp"),
+	"modes":preload("res://assets/crystal/objects/modes.webp"),
+	"daily":preload("res://assets/crystal/objects/daily.webp"),
+	"chest":preload("res://assets/crystal/objects/chest.webp"),
+	"watch":preload("res://assets/crystal/objects/watch.webp"),
+	"island":preload("res://assets/crystal/objects/island.webp"),
+	"crown":preload("res://assets/crystal/objects/crown.webp"),
+	"starter_pack":preload("res://assets/crystal/objects/starter_pack.webp"),
+	"crystals_500":preload("res://assets/crystal/objects/crystals_500.webp"),
+	"crystals_1200":preload("res://assets/crystal/objects/crystals_1200.webp"),
+	"crystals_3500":preload("res://assets/crystal/objects/crystals_3500.webp"),
+	"seasonal_premium_pack":preload("res://assets/crystal/objects/seasonal_premium_pack.webp"),
+}
+
 static func surface(texture: Texture2D) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
 	box.texture = texture

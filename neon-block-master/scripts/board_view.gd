@@ -123,13 +123,34 @@ func burst(cleared: Array, rows: Array = [], columns: Array = []) -> void:
 	while particles.size()>512: particles.pop_front()
 	queue_redraw()
 
+func draw_chassis(rect: Rect2) -> void:
+	var joint := minf(30.0,rect.size.y*.18)
+	var corner := PackedVector2Array([
+		Vector2(0,joint),Vector2(joint,0),Vector2(rect.size.x-joint,0),Vector2(rect.size.x,joint)
+	])
+	var lower := PackedVector2Array([Vector2(rect.size.x,rect.size.y-joint),rect.size-Vector2(joint,0),
+		Vector2(joint,rect.size.y),Vector2(0,rect.size.y-joint)])
+	corner.append_array(lower)
+	for index in corner.size(): corner[index] += rect.position
+	draw_colored_polygon(corner,Color("07152d"))
+	draw_style_box(styles.frame,rect.grow(-5))
+	corner.append(corner[0])
+	draw_polyline(corner,Color("718aa9"),2.5,true)
+	for edge in [0,2,4,6]:
+		var start := corner[edge]
+		var finish := corner[edge+1]
+		draw_line(start,finish,Color("d4ae6e"),4,true)
+		var pin := (start+finish)*.5
+		draw_circle(pin,3.8,Color("06112a"),true,-1,true)
+		draw_circle(pin,2.1,Color("a7eaff"),true,-1,true)
+
 func _draw() -> void:
 	if not active or model == null: return
 	if not styles.has("frame"):
 		styles.frame = Crystal.surface(Crystal.CARD)
 		styles.tray = Crystal.surface(Crystal.CARD)
 		styles.selected = Crystal.surface(Crystal.ACTION)
-	draw_style_box(styles.frame,Rect2(ORIGIN-Vector2(12,12),Vector2.ONE*(CELL*8+24)))
+	draw_chassis(Rect2(ORIGIN-Vector2(13,13),Vector2.ONE*(CELL*8+26)))
 	for y in 8:
 		for x in 8:
 			var value := int(model.cells[y*8+x])
@@ -163,8 +184,13 @@ func _draw() -> void:
 					var center := preview_rect.get_center()
 					draw_line(center-Vector2(8,8),center+Vector2(8,8),color,2,true)
 					draw_line(center-Vector2(8,-8),center+Vector2(8,-8),color,2,true)
+	if show_tray: draw_chassis(Rect2(25,TRAY_Y-7,670,TRAY_HEIGHT+14))
 	for i in (3 if show_tray else 0):
-		draw_style_box(styles.selected if i in rotate_slots else styles.tray,tray_rect(i))
+		var bay := tray_rect(i).grow(-5)
+		draw_style_box(styles.selected if i in rotate_slots else styles.tray,bay)
+		if i<2:
+			var divider := bay.end.x+10
+			draw_line(Vector2(divider,bay.position.y+26),Vector2(divider,bay.end.y-26),Color("8ca2c8"),1,true)
 		if i >= model.hand.size() or model.hand[i].is_empty() or drag == i: continue
 		var piece: Dictionary = model.hand[i]
 		var tray_cell := tray_cell_size(i)

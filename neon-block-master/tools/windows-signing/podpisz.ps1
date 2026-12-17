@@ -64,13 +64,22 @@ $temporaryBundle = $null
 try {
     $metadata = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'production-artifact-validation.json') -Raw | ConvertFrom-Json
     if ([IO.Path]::GetFileName($metadata.artifact) -ne $metadata.artifact) { throw 'Nieprawidlowa nazwa pliku AAB.' }
-    if ($metadata.mode -ne 'production' -or $metadata.signed -ne $false -or $metadata.artifact_checks_passed -ne $true) {
+    if ($metadata.mode -notin @('production','internal_test') -or $metadata.signed -ne $false -or $metadata.artifact_checks_passed -ne $true) {
         throw 'Paczka nie zawiera sprawdzonego kandydata produkcyjnego.'
     }
+    $rewarded = 'ca-app-pub-5988667220268461/2523414410'
+    $interstitial = 'ca-app-pub-5988667220268461/3644924391'
+    if ($metadata.mode -eq 'internal_test') {
+        $rewarded = 'ca-app-pub-3940256099942544/5224354917'
+        $interstitial = 'ca-app-pub-3940256099942544/1033173712'
+        if ($metadata.package -ne 'com.neonblockmaster.puzzle' -or
+            -not $metadata.PSObject.Properties['expected_upload_certificate_sha256']) {
+            throw 'Test wewnetrzny wymaga oryginalnego identyfikatora oraz poprzedniego certyfikatu upload.'
+        }
+    }
     if ($metadata.admob.app_id -ne 'ca-app-pub-5988667220268461~2690935374' -or
-        $metadata.admob.rewarded_id -ne 'ca-app-pub-5988667220268461/2523414410' -or
-        $metadata.admob.interstitial_id -ne 'ca-app-pub-5988667220268461/3644924391') {
-        throw 'Identyfikatory reklam nie zgadzaja sie z konfiguracja wlasciciela.'
+        $metadata.admob.rewarded_id -ne $rewarded -or $metadata.admob.interstitial_id -ne $interstitial) {
+        throw 'Identyfikatory reklam nie zgadzaja sie z wybranym trybem.'
     }
     $candidate = Join-Path $PSScriptRoot $metadata.artifact
     if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() -ne $metadata.sha256) {
@@ -149,7 +158,8 @@ try {
     if ($verification -notmatch 'jar verified\.') { throw 'Nie potwierdzono podpisu AAB.' }
     $signedCertificate = Invoke-JavaTool -Tool $java.Keytool -ToolArguments ($locale + @('-printcert', '-jarfile', $temporaryBundle))
     if ((Get-CertificateFingerprint $signedCertificate) -ne $fingerprint) { throw 'Certyfikat AAB nie pasuje do klucza upload.' }
-    $final = Join-Path $OutputDirectory ('neon-block-master-' + $metadata.version_name + '-play-signed.aab')
+    $suffix = if ($metadata.mode -eq 'internal_test') { '-play-internal-signed.aab' } else { '-play-signed.aab' }
+    $final = Join-Path $OutputDirectory ('neon-block-master-' + $metadata.version_name + $suffix)
     Move-Item -LiteralPath $temporaryBundle -Destination $final -Force
     $temporaryBundle = $null
     $report = [ordered]@{

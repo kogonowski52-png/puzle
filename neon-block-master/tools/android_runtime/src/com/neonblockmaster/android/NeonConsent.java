@@ -20,7 +20,8 @@ public final class NeonConsent extends GodotPlugin {
     @Override public String getPluginName() { return "NeonConsent"; }
     @Override public Set<SignalInfo> getPluginSignals() {
         return new HashSet<>(Arrays.asList(new SignalInfo("on_consent_info_updated_success"),
-            new SignalInfo("on_consent_info_updated_failure", Dictionary.class)));
+            new SignalInfo("on_consent_info_updated_failure", Dictionary.class),
+            new SignalInfo("privacy_options_finished", String.class)));
     }
     private void fail(int code, String message) {
         Dictionary error = new Dictionary();
@@ -52,6 +53,27 @@ public final class NeonConsent extends GodotPlugin {
     @UsedByGodot public boolean get_is_consent_form_available() {
         Activity activity = getActivity();
         return activity != null && UserMessagingPlatform.getConsentInformation(activity).isConsentFormAvailable();
+    }
+    @UsedByGodot public boolean can_request_ads() {
+        Activity activity = getActivity();
+        return activity != null && UserMessagingPlatform.getConsentInformation(activity).canRequestAds();
+    }
+    @UsedByGodot public boolean privacy_options_required() {
+        Activity activity = getActivity();
+        return activity != null && UserMessagingPlatform.getConsentInformation(activity).getPrivacyOptionsRequirementStatus()
+            == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
+    }
+    @UsedByGodot public void show_privacy_options() {
+        Activity activity = getActivity();
+        if (activity == null) { emitSignal("privacy_options_finished", "Android activity unavailable"); return; }
+        activity.runOnUiThread(() -> {
+            try {
+                UserMessagingPlatform.showPrivacyOptionsForm(activity,
+                    error -> emitSignal("privacy_options_finished", error == null ? "" : error.getMessage()));
+            } catch (RuntimeException error) {
+                emitSignal("privacy_options_finished", error.getClass().getSimpleName());
+            }
+        });
     }
     @UsedByGodot public void reset() {
         Activity activity = getActivity();

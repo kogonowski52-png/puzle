@@ -18,8 +18,19 @@ ANDROID = '{http://schemas.android.com/apk/res/android}'
 DEBUG_CERT = '54ab76826c313997d97a8c73ec7a808b5fc230ccc2817f503df1b067134cf18d'
 
 
-def inspect(bundle, config, bundletool, candidate=False):
-    errors = validate(config, require_families_review=not candidate)
+def inspect(bundle, config, bundletool, candidate=False, internal_test=False):
+    mode = 'internal_test' if internal_test else 'production'
+    if internal_test:
+        from build_v2 import TEST_IDS
+        ads = config.get('admob', {})
+        if config.get('mode') != mode or not candidate or not config.get('ads_enabled') or any(
+                ads.get(kind) != TEST_IDS[kind] for kind in ('rewarded_id', 'interstitial_id')):
+            raise ValueError('Internal AAB requires official demo units and an unsigned candidate')
+        if not ads.get('app_id') or ads['app_id'] == TEST_IDS['app_id']:
+            raise ValueError('Internal AAB must use the owner app ID for UMP configuration')
+        errors = []
+    else:
+        errors = validate(config, require_families_review=not candidate)
     if errors:
         raise ValueError('; '.join(errors))
     with tempfile.TemporaryDirectory() as temp:
@@ -52,12 +63,12 @@ def inspect(bundle, config, bundletool, candidate=False):
                 validate_key(billing.get('public_key_base64',''))
                 billing_configured = True
             except ValueError:
-                if not candidate: raise ValueError('Public Google Play licensing key is required for paid release')
+                if not candidate or internal_test: raise ValueError('Public Google Play licensing key is required for paid release')
             plugin_configs = [n for n in names if n.endswith('/addons/admob/plugin.cfg')]
             if len(plugin_configs) != 1 or b'version="v4.3.1"' not in archive.read(plugin_configs[0]):
                 raise ValueError('Missing or incorrect runtime AdMob plugin.cfg')
-            if actual != config or actual.get('mode') != 'production':
-                raise ValueError('Embedded configuration must match the production config')
+            if actual != config or actual.get('mode') != mode:
+                raise ValueError('Embedded configuration must match the selected config')
             if any(n.endswith('/config/publishing.json') for n in names):
                 raise ValueError('Private local publishing config was exported')
             signatures = [n for n in names if n.startswith('META-INF/') and n.endswith(('.RSA', '.DSA', '.EC'))]

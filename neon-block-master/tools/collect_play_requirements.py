@@ -18,6 +18,8 @@ SOURCES = (
      r'August 31, 2027|November 1, 2027|Billing Library version 8'),
     ('Families SDK list', 'https://support.google.com/googleplay/android-developer/answer/9283445?hl=en',
      r'(?:Google Mobile Ads|Google AdMob|play-services-ads|24\.[0-9]+\.[0-9]+|certification is not)'),
+    ('AdMob SDK Index', 'https://play.google.com/sdks/details/com-google-android-gms-play-services-ads?version=24.9.0',
+     r'24\.9\.0|policy issues|policy violation|issues reported|Google Mobile Ads'),
     ('Families policy', 'https://support.google.com/googleplay/android-developer/answer/9893335?hl=en',
      r'5 seconds|certified ads SDK|unknown age|neutral age|interest-based'),
     ('16 KB page size', 'https://developer.android.com/guide/practices/page-sizes?hl=en',
